@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ridgeline</title><link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cdb9c4; }
+  body { color: #fff6ea; font: 500 14px/1.7 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+  canvas { display: block; touch-action: none; }
+  .hud { position: fixed; text-shadow: 0 1px 7px #2b1c3399, 0 0 2px #2b1c3366; pointer-events: none; transition: opacity 1.2s; }
+  .gone { opacity: 0; }
+  #title { left: 32px; top: 26px; }
+  #title h1 { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
+  #title p { margin: 4px 0 0; font-size: 16px; }
+  #help { left: 32px; right: 32px; bottom: 24px; }
+  #help b { font-weight: 700; }
+  #gauges, #state, #compass { opacity: 0; }
+  .driving #gauges, .driving #state, .driving #compass { opacity: 1; }
+  #gauges { left: 28px; bottom: 24px; display: flex; gap: 10px; }
+  #gauges svg { width: 76px; height: 76px; fill: #fffaf0; overflow: visible; }
+  #gauges g { transition: none; } #gauges .dial { fill: #2b1c3366; } #gauges .land { fill: #fffaf055; } #gauges .tick { stroke: #fffaf0; stroke-width: 1.6; fill: none; stroke-linecap: round; }
+  #state { right: 32px; bottom: 28px; display: flex; gap: 6px; text-shadow: none; }
+  #state b { min-width: 14px; padding: 2px 9px; border-radius: 6px; background: #2b1c3366; text-align: center; opacity: .75; }
+  #state b.on { background: #fffaf0; color: #3a2a40; opacity: 1; }
+  #compass { top: 34px; left: 50%; width: 380px; height: 0; margin-left: -190px; border-top: 1.5px solid #fffaf0aa; font-size: 11px; font-weight: 700; line-height: 1; }
+  #compass span, #compass i { position: absolute; left: 50%; top: 0; }
+  #compass span { width: 21px; height: 21px; line-height: 21px; border-radius: 50%; background: #2b1c33aa; text-align: center; text-shadow: none; }
+  #compass .minor { width: 17px; height: 17px; line-height: 17px; font-size: 8px; }
+  #compass i { width: 13px; height: 13px; border-radius: 50%; background: #ffd23f; border: 2.5px solid #fffaf0; box-shadow: 0 0 10px #ffd23f; }
+  .working .hud:not(#note) { opacity: 0 !important; }
+  #workshop { position: fixed; top: 0; right: 0; bottom: 0; box-sizing: border-box; width: min(372px, 88vw); padding: 24px 0 0; display: none; flex-direction: column; background: #fff6ea; color: #3a2a40; line-height: 1.4; }
+  #workshop[open] { display: flex; }
+  #workshop h2 { margin: 0 24px 10px; font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; }
+  #workshop .rows { flex: 1; overflow-y: auto; padding: 0 24px 16px; scrollbar-width: thin; scrollbar-color: #3a2a4055 transparent; }
+  #workshop .row { padding: 9px 0; } #workshop h3 { margin: 0 0 6px; font-size: 14px; font-weight: 650; } #workshop p { margin: 6px 0 0; font-size: 13px; color: #6b5968; }
+  #workshop .set { display: flex; flex-wrap: wrap; gap: 6px; }
+  #workshop button { font: inherit; font-weight: 600; color: inherit; border: 0; border-radius: 8px; padding: 6px 11px; background: #eadfd0; cursor: pointer; }
+  #workshop button:hover { background: #e0d2bf; } #workshop button[aria-pressed="true"] { background: #3a2a40; color: #fff6ea; }
+  #workshop button:focus-visible, #modify:focus-visible { outline: 2.5px solid #d9661f; outline-offset: 2px; }
+  #workshop .paint { width: 38px; height: 38px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #3a2a4033; } #workshop .paint[aria-pressed="true"] { box-shadow: 0 0 0 2.5px #fff6ea, 0 0 0 5px #3a2a40; }
+  #workshop .set:has(.paint) { gap: 13px; padding: 5px; }
+  #workshop .foot { display: flex; gap: 8px; padding: 14px 24px 20px; border-top: 1px solid #3a2a4022; } #workshop .foot button { flex: 1; padding: 10px; } #workshop .foot .done { background: #f08a2c; color: #2b1c33; }
+  #modify { font: inherit; font-weight: 650; border: 0; border-radius: 10px; padding: 8px 18px; margin-bottom: 24px; background: #fff6ea; color: #3a2a40; cursor: pointer; }
+  @media (max-width: 760px) { #compass { width: 240px; margin-left: -120px; } }
+  #note { left: 0; right: 0; bottom: 84px; text-align: center; font-size: 17px; opacity: 0; transition: opacity .4s; }
+  #note.on { opacity: 1; }
+  #compass .flag { width: 15px; height: 15px; border: 0; border-radius: 0; background: linear-gradient(#ff9a2e, #ff9a2e) center / 100% 100%; box-shadow: none; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  #compass .crate { width: 10px; height: 10px; border-radius: 2px; background: #c98f5c; box-shadow: none; } #compass i[hidden] { display: none; }
+  #next { top: 54px; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 650; opacity: 0; font-variant-numeric: tabular-nums; }
+  .driving #next { opacity: 1; } .arrived #next, .arrived #compass .flag { opacity: 0 !important; }
+  #menu { position: fixed; inset: 0; display: none; align-content: safe center; justify-items: center; overflow: auto; background: #2b1c33dd; }
+  body:has(#menu[open]) .hud { opacity: 0 !important; }
+  #menu h2 { margin: 14px 0 0; font-size: 15px; font-weight: 650; }
+  #cars { display: flex; gap: 12px; padding: 12px 24px; flex-wrap: wrap; justify-content: center; max-width: 1310px; }
+  #cars button { box-sizing: border-box; width: 150px; padding: 8px 12px 11px; border: 0; border-radius: 14px; background: #fff6ea; color: #3a2a40; font: inherit; text-align: left; display: flex; flex-direction: column; cursor: pointer; }
+  #cars img { width: 100%; height: 84px; object-fit: contain; } #cars b { font-size: 15px; line-height: 1.25; } #cars span { font-size: 12px; line-height: 1.3; margin-top: 2px; }
+  #cars [aria-current] { background: #ffd98a; }
+  #cars button:hover, #cars button:focus-visible { outline: 3px solid #fff6ea; outline-offset: 3px; }
+  #menu[open] { display: grid; }
+  #maps { display: flex; gap: 14px; padding: 14px 24px; flex-wrap: wrap; justify-content: center; }
+  #maps a { box-sizing: border-box; width: 190px; height: 176px; padding: 14px; position: relative; border-radius: 14px; display: flex; flex-direction: column; justify-content: flex-end; color: #fff; text-decoration: none; text-shadow: 0 1px 6px #2b1c33cc, 0 0 2px #2b1c33; }
+  #maps a:hover, #maps a:focus-visible { outline: 3px solid #fff6ea; outline-offset: 3px; }
+  #maps b { font-size: 19px; line-height: 1.2; } #maps span { line-height: 1.35; margin-top: 5px; min-height: 57px; }
+  #maps small { position: absolute; top: 12px; right: 14px; font-size: 12px; font-weight: 650; }
+  #maps i { width: 14px; height: 14px; border-radius: 50%; margin-bottom: auto; border: 2px solid #fff; background: #2b1c3355; }
+  #maps i.lit { background: #ffd23f; box-shadow: 0 0 18px 6px #ffd23faa; }
+</style>
+</head>
+<body>
+<div id="title" class="hud"><h1></h1><p></p></div>
+<div id="help" class="hud"><b>WASD</b> drive &ensp; <b>Space</b> handbrake &ensp; <b>Q</b> low range &ensp; <b>E</b> lock diffs &ensp; <b>F</b> winch &ensp; <b>T</b> time of day &ensp; <b>L</b> lights &ensp; <b>R</b> recover &ensp; <b>C</b> last checkpoint &ensp; <b>M</b> maps &ensp; <b>V</b> vehicles &ensp; <b>B</b> workshop &ensp; <b>drag</b> look</div>
+<div id="compass" class="hud" aria-hidden="true"></div>
+<div id="next" class="hud"></div>
+<div id="gauges" class="hud"></div>
+<div id="state" class="hud"><b id="cable">winch</b><b id="lock">lock</b><b id="high">H</b><b id="low">L</b></div>
+<div id="note" class="hud" role="status"></div>
+<nav id="menu" aria-label="Maps and vehicles"><h2>Maps</h2><div id="maps"></div><h2>Vehicles</h2><div id="cars"></div><button id="modify" type="button">Modify this vehicle</button></nav>
+<aside id="workshop" aria-label="Workshop"></aside>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

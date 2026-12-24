@@ -1,0 +1,22 @@
+// node tools/workshop.mjs [vehicle] [map]  Uses the workshop with the real keyboard, saves pictures, then drives off.
+import { chromium } from 'playwright-core';
+const [car = 'wagon', map = 'valley'] = process.argv.slice(2);
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+page.on('console', (m) => m.type() === 'error' && console.log('[error]', m.text().slice(0, 600)));
+await page.goto(`http://localhost:5317/?map=${map}&car=${car}&dpr=1`);
+await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
+const shot = async (n, wait = 2500) => { await page.waitForTimeout(wait); await page.screenshot({ path: `shots/ws-${car}-${n}.png` }); };
+const tap = async (...keys) => { for (const k of keys) { await page.keyboard.press(k); await page.waitForTimeout(120); } };
+const state = () => page.evaluate(() => { const g = window.__game, v = g.driver.vehicle; return JSON.stringify({ setup: g.driver.truck.setup, radius: +v.spec.radius.toFixed(3), wade: v.spec.wade, bite: v.spec.bite, glow: +v.spec.glow, at: v.position.toArray().map((n) => +n.toFixed(2)), kmh: +(v.forwardSpeed * 3.6).toFixed(1) }); });
+await tap('KeyB'); await shot('open', 4000); console.log(await state());
+await tap('ArrowRight', 'ArrowDown', 'ArrowRight'); await shot('front');
+await tap('ArrowDown', 'ArrowRight'); await shot('rear');
+await tap('ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight'); await shot('wheels');
+await tap('ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'); await shot('roof');
+await page.click('#workshop button[data-key=awning]'); await page.click('#workshop button[data-key=can]'); await shot('extras'); console.log(await state());
+await tap('KeyB');
+await page.keyboard.down('KeyW'); await page.waitForTimeout(5000); await shot('drive', 0); await page.keyboard.up('KeyW'); console.log(await state());
+await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 }); console.log('after reload', await state());
+await browser.close();

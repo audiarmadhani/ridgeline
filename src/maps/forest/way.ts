@@ -121,10 +121,17 @@ const lines = [
   ...TRACK.slice(0, 5).flatMap(([x, z], i, l) => (i > 0 ? [[l[i - 1][0], l[i - 1][1], x, z, 0]] : [])),
   ...SIDES.flatMap((l) => l.slice(1).map(([x, z], i) => [l[i][0], l[i][1], x, z, 1.2])),
 ];
-/** Metres to the way or a detour. For keeping things off it; not for the inner loop. */
+const squares = new Map<number, number[][]>();
+/** Lines within 45 m of a 16 m square, in the same order. */
+function linesBy(x: number, z: number) {
+  const i = Math.floor(x / 16), j = Math.floor(z / 16), key = (i + 4096) * 8192 + j + 4096; let l = squares.get(key);
+  if (!l) squares.set(key, (l = lines.filter(([ax, az, bx, bz]) => Math.min(ax, bx) - 45 <= (i + 1) * 16 && Math.max(ax, bx) + 45 >= i * 16 && Math.min(az, bz) - 45 <= (j + 1) * 16 && Math.max(az, bz) + 45 >= j * 16)));
+  return l;
+}
+/** Metres to the way or a detour, 45 at most. For keeping things off it. */
 export function toWay(x: number, z: number) {
   let best = 45;
-  for (const [ax, az, bx, bz, less] of lines) {
+  for (const [ax, az, bx, bz, less] of linesBy(x, z)) {
     if (Math.min(ax, bx) - x > best || x - Math.max(ax, bx) > best || Math.min(az, bz) - z > best || z - Math.max(az, bz) > best) continue;
     const dx = bx - ax, dz = bz - az, t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
     best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z) + less);

@@ -152,7 +152,7 @@ export function scatter(kit: ScatterKit) {
     const s = rnd() * LENGTH, p = wayPoint(s, (rnd() < 0.5 ? -1 : 1) * lerp(2.9, 13, rnd())), q = noise(p.x / 8 + 90, p.z / 8);
     if (q < 0.18 || !open(p.x, p.z, 2.5) || !dry(p.x, p.z, 3) || flatness(p.x, p.z) < 0.78) continue;
     if (q > 0.3 && rnd() < 0.14) put(shrooms, p.x, p.z, lerp(0.9, 2.3, rnd() ** 1.5), tone(), { tilt: 0.2, model: q > 0.42 ? SHROOM.red : SHROOM.honey });
-    else if (rnd() < 0.16 && knoll(p.x, p.z).r > 50 && drop(p.x, p.z, 1) < 0.22) put(pelts, p.x, p.z, lerp(0.4, 1.1, rnd()), mossy(), { model: BOULDER.dome, sink: 0.2, stretch: new Vector3(1, 0.8, 1) });
+    else if (rnd() < 0.16 && knoll(p.x, p.z).r > 50 && drop(p.x, p.z, 1) < 0.22) put(pelts, p.x, p.z, lerp(0.7, 1.15, rnd()), mossy().multiplyScalar(2.3), { model: BOULDER.dome, sink: 0.03, stretch: new Vector3(0.75, 1.1, 0.75) }); // above the grass, and as light: lower ones look like holes
   }
   for (let k = 0; k < 17; k++) { const a = (k / 17) * 6.283; put(shrooms, RING.x + Math.cos(a) * 3.6, RING.z + Math.sin(a) * 3.6, lerp(1.4, 2.5, rnd()), tone(), { model: k % 3 ? SHROOM.red : SHROOM.honey }); }
 
@@ -190,7 +190,9 @@ export function scatter(kit: ScatterKit) {
     const s = lerp(S(-22, -42), S(22, -114), rnd()), k = rnd() < 0.5 ? -1 : 1, p = wayPoint(s, k * lerp(3.6, 12, rnd())), h = heightAt(p.x, p.z), c = toCut(p.x, p.z);
     if (c.d < c.w + 0.2 || toWay(p.x, p.z) < 3.2) continue;
     // ferns hold on to every ledge
-    if (flatness(p.x, p.z, 0.7) > (h > 9 ? 0.6 : 0.5) && kit.clear(p.x, p.z, 0.6)) { fern(p.x, p.z, lerp(0.9, 2.0, rnd())); }
+    const flat = flatness(p.x, p.z, 0.7);
+    if (flat <= (h > 9 ? 0.6 : 0.5) || !kit.clear(p.x, p.z, 0.6)) continue;
+    if (flat > (h > 9 ? 0.78 : 0.72)) fern(p.x, p.z, lerp(0.9, 2.0, rnd())); else { rnd(); needle(p.x, p.z); rnd(); } // on a wall they would lie flat; the dice roll on, so that nothing after them moves
   }
   // Its walls are columns of rock standing shoulder to shoulder, wherever the camera behind a truck does not have to pass.
   // They go in directly: `put` keeps off the bridge overhead, but these stand below its deck.
@@ -207,7 +209,9 @@ export function scatter(kit: ScatterKit) {
   for (const k of [-1, 1]) for (let s = S(-19, -42.5); s < S(14, -107);) {
     const q = lerp(2.5, 4.1, rnd()), p0 = wayPoint(s), w = toCut(p0.x, p0.z).w, p = wayPoint(s, k * (w + q * 0.5 + lerp(0.7, 1.9, rnd()))), rim = Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((e) => heightAt(p.x + Math.cos(e * 0.785) * 4, p.z + Math.sin(e * 0.785) * 4)));
     const tall = Math.min(q * 2.3, rim - p0.y - lerp(0.4, 3.5, rnd()), 9.4);
-    if (tall > 3 && Math.min(...[-6, -3, 0, 3, 6].map((e) => { const o = wayPoint(s + e); return o.how === 'cut' ? Math.hypot(o.x - p.x, o.z - p.z) : 99; })) > 3.1 + q * 0.5 && toCut(p.x, p.z).d > w + q * 0.42) column(p.x, p.z, p0.y, tall, q, Math.atan2(p0.dx, p0.dz) + (rnd() - 0.5) * 0.5);
+    // where the earth in front of a column rises above the floor, its foot would end in a point halfway up the wall
+    const dist = Math.hypot(p.x - p0.x, p.z - p0.z), t = 1 - (q * 0.5) / dist, bulge = heightAt(p0.x + (p.x - p0.x) * t, p0.z + (p.z - p0.z) * t) - p0.y;
+    if (bulge < 1.3 && tall > 3 && Math.min(...[-6, -3, 0, 3, 6].map((e) => { const o = wayPoint(s + e); return o.how === 'cut' ? Math.hypot(o.x - p.x, o.z - p.z) : 99; })) > 3.1 + q * 0.5 && toCut(p.x, p.z).d > w + q * 0.42) column(p.x, p.z, p0.y, tall, q, Math.atan2(p0.dx, p0.dz) + (rnd() - 0.5) * 0.5);
     s += q * lerp(0.75, 1.15, rnd());
   }
   // The Marbles: great round stones shoulder to shoulder, with just the lane left between them

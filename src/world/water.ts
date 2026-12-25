@@ -1,18 +1,18 @@
-import { Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, PlaneGeometry, type Object3D, type Scene } from 'three/webgpu';
-import { Fn, cameraFar, cameraNear, cameraPosition, cameraViewMatrix, linearDepth, screenUV, vec4, viewportDepthTexture, dot, exp, float, max, mix, normalize, positionWorld, reflect, reflector, smoothstep, texture, time, vec2, vec3 } from 'three/tsl';
+import { Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, PlaneGeometry, Vector3, type Frustum, type Object3D, type Scene } from 'three/webgpu';
+import { Fn, color, dFdx, dFdy, cameraFar, cameraNear, cameraPosition, cameraViewMatrix, linearDepth, screenUV, vec4, viewportDepthTexture, dot, exp, float, max, mix, normalize, positionWorld, reflect, reflector, smoothstep, texture, time, vec2, vec3 } from 'three/tsl';
 import { daylight, sunNode } from '../look/lights';
 import { map } from '../maps/current';
 import { palette } from '../look/palette';
 import { skyTint } from '../look/skytint';
 import { groundHeight, leanToSun, noiseTex } from './ground';
-import { pools } from './height';
+import { heightAt, insideMap, pools } from './height';
 
 type N = any;
 
 const water = map.water!;
 
 /** The lake. Its depth is known from the height map, so shallows and shoreline need no depth buffer. */
-export function createWater(scene: Scene, hideFromReflection: () => Object3D[]) {
+export function createWater(scene: Scene, hideFromReflection: () => Object3D[], simple: (on: boolean) => void) {
   const mirror = reflector({ resolutionScale: 0.5, bounces: false }) as N;
   mirror.target.rotateX(-Math.PI / 2);
   scene.add(mirror.target);
@@ -20,9 +20,11 @@ export function createWater(scene: Scene, hideFromReflection: () => Object3D[]) 
   // Grass is too small to matter in the reflection and expensive to draw twice.
   const base = mirror.reflector, original = base.updateBefore.bind(base);
   base.updateBefore = (frame: unknown) => {
+    if (base.skip) return;
     const hidden = hideFromReflection().filter((o) => o.visible);
-    hidden.forEach((o) => { o.visible = false; });
+    hidden.forEach((o) => { o.visible = false; }); if (!base.full) simple(true);
     const result = original(frame);
+    simple(false);
     hidden.forEach((o) => { o.visible = true; });
     return result;
   };
@@ -52,10 +54,14 @@ export function createWater(scene: Scene, hideFromReflection: () => Object3D[]) 
 
     // foam hugs whatever breaks the surface: the shore, rocks, and the truck. The gap to what lies behind tells how close it is.
     const gap = (linearDepth(viewportDepthTexture(screenUV)) as N).sub(linearDepth()).mul(cameraFar.sub(cameraNear)) as N;
-    const near = depth.min(gap.mul(eye.y.max(0.12))).max(0) as N;
-    const lap = near.add(a.a.sub(0.5).mul(0.22)).add(time.mul(0.7).add(a.r.mul(9)).sin().mul(0.03)) as N;
-    const foam = smoothstep(0.17, 0.09, lap).add(smoothstep(0.07, 0.0, lap.sub(0.36).abs()).mul(smoothstep(0.52, 0.60, b.g)).mul(0.6)).min(1) as N;
-    c = mix(c, vec3(1.0, 0.99, 0.97).mul(daylight.mul(0.85).add(0.15)), foam.mul(0.9));
+    const near = depth.min(gap.mul(eye.y.max(0.12))).max(0).toVar() as N;
+    // Shallow is not enough: a stone just under the surface would turn white all over. How steeply it gets deeper tells how far off the edge itself is.
+    const px = dFdx(p.xz).toVar() as N, py = dFdy(p.xz).toVar() as N, nx = dFdx(near) as N, ny = dFdy(near) as N, det = px.x.mul(py.y).sub(px.y.mul(py.x)) as N;
+    const steep = vec2(nx.mul(py.y).sub(ny.mul(px.y)), ny.mul(px.x).sub(nx.mul(py.x))).length().div(det.abs().max(1e-6)) as N;
+    const edge = near.max(near.div(steep.max(0.02)).mul(0.45)) as N;
+    const lap = edge.add(a.a.sub(0.5).mul(0.12)).add(time.mul(0.7).add(a.r.mul(9)).sin().mul(0.03)) as N;
+    const foam = smoothstep(0.15, 0.08, lap).mul(smoothstep(0.36, 0.52, b.b).mul(0.85).add(0.15)).add(smoothstep(0.07, 0.0, lap.sub(0.36).abs()).mul(smoothstep(0.52, 0.60, b.g)).mul(smoothstep(0.05, 0.12, near)).mul(0.6)).min(1) as N;
+    c = mix(c, vec3(1.0, 0.99, 0.97).mul(daylight.mul(0.85).add(0.15)), foam.mul(0.8));
     return vec4(c, smoothstep(0.0, 0.05, near).mul(smoothstep(0.0, 1.1, near).mul(0.45).add(0.55)));
   })();
 
@@ -63,7 +69,28 @@ export function createWater(scene: Scene, hideFromReflection: () => Object3D[]) 
   mesh.rotation.x = -Math.PI / 2; mesh.position.set(water.x, water.level, water.z);
   mesh.receiveShadow = !!water.frozen;
   scene.add(mesh);
-  return mesh;
+
+  // Behind a hill the lake still costs a whole second picture for its reflection. So look for it: points on the water, each tried
+  // now and then with a line from the camera over the land. Lines may pass a little below the ground, so it never comes too late.
+  const spots: Vector3[] = [], STEP = 9, across = Math.floor(water.width / STEP), along = Math.floor(water.depth / STEP);
+  for (let i = 0; i <= across; i++) for (let j = 0; j <= along; j++) {
+    const x = water.x - water.width / 2 + 2 + i * STEP, z = water.z - water.depth / 2 + 2 + j * STEP;
+    if ((insideMap(x, z) || (i % 5 === 0 && j % 5 === 0)) && heightAt(x, z) < water.level) spots.push(new Vector3(x, water.level, z)); // far out a few will do
+  }
+  const clear = (e: Vector3, p: Vector3) => {
+    const d = e.distanceTo(p), n = Math.min(40, Math.ceil(d / 6));
+    for (let i = 1; i < n; i++) { const t = (i / n) ** 1.4; if (heightAt(e.x + (p.x - e.x) * t, e.z + (p.z - e.z) * t) > e.y + (p.y - e.y) * t + 1.2) return false; }
+    return true;
+  };
+  const before = new Vector3(1e9, 0, 0);
+  let turn = 0, found = 0, clock = 0;
+  return { mesh, mirror, /** Shows the lake only while some of it is in sight. */ look(eye: Vector3, frustum: Frustum) {
+    clock++;
+    const jump = before.distanceTo(eye) > 5, tries = jump ? spots.length : Math.ceil(spots.length / 12); before.copy(eye);
+    if (jump) found = -99;
+    for (let i = 0; i < tries; i++) { const p = spots[(turn = (turn + 1) % spots.length)]; if (frustum.containsPoint(p) && clear(eye, p)) { found = clock; if (jump) break; } }
+    mesh.visible = clock - found < 30 || !spots.length;
+  } };
 }
 
 /** Black ice under drifts of snow, with cracks that catch the light. Lit like the ground, so it dims at night and takes shadows. */
@@ -100,7 +127,7 @@ export function createPools(scene: Scene): Mesh[] {
     const a = texture(noiseTex, p.xz.div(7).add(vec2(0.010, 0.006).mul(time))) as N, b = texture(noiseTex, p.xz.div(4.3).sub(vec2(0.008, 0.012).mul(time))) as N;
     const slope = vec2(a.g.sub(b.b), a.b.sub(b.g)) as N, eye = normalize(cameraPosition.sub(p)) as N;
     const n = normalize(vec3(slope.x.mul(0.10), 1, slope.y.mul(0.10))) as N;
-    const silt = mix(palette.dirt.mul(0.62), palette.waterDeep.mul(0.8), 0.34) as N;
+    const silt = (map.pool === undefined ? mix(palette.dirt.mul(0.62), palette.waterDeep.mul(0.8), 0.34) : color(map.pool)) as N;
     const body = mix(silt.mul(1.1), silt.mul(0.5), smoothstep(0, 0.55, depth)).mul(daylight) as N;
     const fresnel = float(0.04).add(max(dot(eye, n), 0).oneMinus().pow(4).mul(0.6)) as N;
     let c: N = mix(body, skyTint(reflect(eye.negate(), n)), fresnel);

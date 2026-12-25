@@ -8,20 +8,23 @@ import {
 export function buildChassis(kit: Kit) {
   const trim = { color: colors.trim }, dark = { color: colors.dark }, steel = { color: colors.steel };
 
-  // Frame rails, kicked up over both axles.
-  const top: P2[] = [[-2.0, 0.68], [-1.8, 0.7], [-1.65, 0.78], [-1.1, 0.78], [-0.85, 0.64], [0.8, 0.64], [1.05, 0.8], [1.7, 0.8], [1.9, 0.68], [2.25, 0.68]];
-  const rail = [...top, ...top.slice().reverse().map(([z, y]): P2 => [z, y - 0.1])];
-  kit.both(onSide(panel(rail, { depth: 0.07, bevel: 0.01, back: true }), 0.4), dark);
+  // Frame rails, kicked up over both axles and drawn in beside the front wheels to give them room on full lock.
+  const rail = (x: number, top: P2[]) => kit.both(onSide(panel([...top, ...top.slice().reverse().map(([z, y]): P2 => [z, y - 0.1])], { depth: 0.07, bevel: 0.01, back: true }), x), dark);
+  rail(0.4, [[-2.0, 0.68], [-1.84, 0.696]]);
+  rail(0.3, [[-1.86, 0.694], [-1.8, 0.7], [-1.65, 0.78], [-1.1, 0.78], [-0.88, 0.657]]);
+  rail(0.4, [[-0.9, 0.668], [-0.85, 0.64], [0.8, 0.64], [1.05, 0.8], [1.7, 0.8], [1.9, 0.68], [2.25, 0.68]]);
+  for (const [z, y] of [[-1.87, 0.644], [-0.87, 0.605]]) kit.both(box(0.16, 0.09, 0.05, 0.008).move(0.385, y, z), dark);
   for (const [z, y] of [[-0.75, 0.6], [0.35, 0.6], [1.95, 0.63]]) kit.add(box(0.84, 0.07, 0.09, 0.012).move(0, y, z), dark);
   // Engine, gearbox and transfer case.
   kit.add(box(0.46, 0.3, 0.8, 0.05).move(0, 0.92, -1.35), dark);
   kit.add(box(0.36, 0.16, 0.62, 0.05).move(0, 0.6, -0.55), steel);
   kit.add(box(0.44, 0.17, 0.3, 0.05).move(0.03, 0.56, -0.08), steel);
   // Inner wings: close the arches off above the axle travel.
-  for (const z of [-AXLE, AXLE]) kit.add(box(1.0, 0.3, 1.0, 0.02).move(0, 0.915, z), dark);
+  for (const [z, w] of [[-AXLE, 0.78], [AXLE, 1.0]]) kit.add(box(w, 0.3, 1.0, 0.02).move(0, 0.915, z), dark);
   // Fuel tank and skid plate.
   kit.add(box(0.62, 0.2, 0.5, 0.05).move(0.0, 0.57, 2.0), steel);
   kit.add(box(0.7, 0.02, 0.36, 0.006).rotX(-0.3).move(0, 0.56, -1.84), dark);
+  kit.both(box(0.13, 0.05, 0.05, 0.008).move(0.37, 0.592, -1.8), dark);
   // Exhaust: silencer, then out past the right rear wheel.
   kit.add(rod(0.075, 0.5, 14, 0.02).move(0.27, 0.53, 0.2), { ...steel, crease: 60 });
   kit.add(tube(bend([[0.27, 0.53, 0.68], [0.27, 0.56, 0.95], [0.3, 0.72, 1.35], [0.52, 0.55, 1.98], [0.6, 0.5, 2.1], [0.6, 0.49, 2.4]], 0.15, 3), 0.026, 8), { ...steel, crease: 60 });

@@ -6,7 +6,7 @@ const unimog: Spec = {
     { name: 'Municipal orange', main: 0xd9822b, second: 0xcfb588 }, { name: 'Forestry green', main: 0x5f7a4a, second: 0xc4b48c }, { name: 'Fire red', main: 0xb8412f, second: 0xb8b0a2 },
     { name: 'Sand', main: 0xcdaa74, second: 0x8f8259 }, { name: 'Alpine blue', main: 0x5583ab, second: 0xdccfb2 }, { name: 'Works yellow', main: 0xe0a93a, second: 0x7d8a72 },
   ],
-  axle: 1.35, track: 0.82, radius: 0.52, width: 0.34, bump: 0.24, droop: 0.3,
+  axle: 1.35, track: 0.82, radius: 0.52, width: 0.34, bump: 0.225, droop: 0.3,
   mass: 3600, com: [0.68, 0.02], half: 1.0, front: -2.24, rear: 2.42, roof: 2.6,
   hull: [
     [-0.9, 0.74, -2.2], [0.9, 0.74, -2.2], [0, 0.74, -2.24], [-0.95, 1.06, 2.38], [0.95, 1.06, 2.38], [0, 0.9, 2.42],

@@ -60,9 +60,9 @@ const TREES: Tree[] = [
   { seed: 73, height: 14.0, radius: 3.2, trunk: 0.22, clumps: 7, low: 0.42 },
 ];
 const TREE_LEAVES: Leaves[] = [
-  { count: 520, size: 0.3, sides: [4, 5], contrast: 0.1, loose: 0.34, long: 1.45, body: { rings: 2, sides: 7, size: 0.74, tone: 0.6 } },
-  { count: 140, size: 0.52, sides: [4, 4], contrast: 0.09, loose: 0.24, long: 1.35, body: { rings: 2, sides: 5, size: 0.84, tone: 0.74 } },
-  { count: 16, size: 0.85, sides: [4, 4], contrast: 0.06, loose: 0.12, long: 1.2, body: { rings: 1, sides: 5, size: 1.04, tone: 0.92 } },
+  { count: 520, size: 0.3, sides: [4, 5], contrast: 0.1, loose: 0.34, long: 1.45, pointed: true, body: { rings: 2, sides: 7, size: 0.74, tone: 0.6 } },
+  { count: 140, size: 0.52, sides: [4, 4], contrast: 0.09, loose: 0.24, long: 1.35, pointed: true, body: { rings: 2, sides: 5, size: 0.84, tone: 0.74 } },
+  { count: 16, size: 0.85, sides: [4, 4], contrast: 0.06, loose: 0.12, long: 1.2, pointed: true, body: { rings: 1, sides: 5, size: 1.04, tone: 0.92 } },
 ];
 function tree(f: Tree, lod: number) {
   const rng = new Rng(f.seed), m = new Mesher(), clumps: Clump[] = [], bend = rng.range(0.3, 0.8);

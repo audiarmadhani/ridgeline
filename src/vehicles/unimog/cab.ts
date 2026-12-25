@@ -1,3 +1,4 @@
+import type { Setup } from '../types';
 import {
   bend, box, circle, grow, type Kit, lathe, onFront, onRear, onSide, onTop, panel, poly, rect, rod, Soup, tube, type P2, type P3, type Style,
 } from '../../truck/geo';
@@ -48,9 +49,9 @@ export function buildCab(kit: Kit, paint: Style) {
   // ---- inside of the shell: a dark tub, shut over the wheels
   const tub: P2[] = [[-1.96, 0.92], ...arch(0.6, 0.92), [-0.03, 0.92], [-0.03, 1.44], [-1.3, 1.44], [-1.96, 1.28]];
   kit.add(onSide(panel(tub, { depth: 1.68, back: true }), -0.84), dark);
-  const lip = arch(0.598, SILL + 0.005), rim = arch(0.572, SILL + 0.005);
-  kit.both(slice(onSide(panel([...lip, ...rim.slice().reverse()], { depth: 0.6, bevel: 0.012, segments: 2, back: true }), HALF - 0.582), 2, steps(-1.8, -1.2, 4)).map(shapeNose), paint);
-  kit.both(slice(onSide(panel([...lip, ...arch(0.567, SILL + 0.02).slice().reverse()], { depth: 0.5, back: true }), HALF - 0.6), 2, steps(-1.8, -1.2, 4)).map(shapeNose), dark);
+  const lip = arch(0.598, SILL + 0.005), rim = arch(0.585, SILL + 0.005);
+  kit.both(slice(onSide(panel([...lip, ...rim.slice().reverse()], { depth: 0.6, bevel: 0.006, segments: 2, back: true }), HALF - 0.582), 2, steps(-1.8, -1.2, 4)).map(shapeNose), paint);
+  kit.both(slice(onSide(panel([...lip, ...arch(0.58, SILL + 0.02).slice().reverse()], { depth: 0.5, back: true }), HALF - 0.6), 2, steps(-1.8, -1.2, 4)).map(shapeNose), dark);
   kit.add(box(0.72, 0.3, 1.1, 0.02).move(0, 1.22, -1.35), dark); // engine bay, above the axle's travel
 
   furniture(kit, paint);
@@ -80,11 +81,11 @@ function roof(kit: Kit, paint: Style) {
 const top = (x: number, z: number) => EAVE + 0.19 - 0.05 * (x / 0.8) ** 2 - 0.06 * ((z + 0.56) / 0.5) ** 4;
 const up = (s: Soup, x: number, y: number, z: number) => s.rotX(-Math.PI / 2).move(x, y, z);
 
-/** What came on the cab roof: a warning beacon, and two work lamps on the front corners. */
-export function buildRoofGear(kit: Kit) {
+/** What came on the cab roof: a warning beacon, and two work lamps on the front corners. The lamps make way for a lamp rail. */
+export function buildRoofGear(kit: Kit, { lamps }: Pick<Setup, 'lamps'>) {
   kit.add(up(lathe([[0.07, -0.02], [0.07, 0.035], [0.058, 0.045], [0, 0.045]], 18), -0.42, top(-0.42, -0.42), -0.42), { ...dark, crease: 40 });
   kit.add(up(lathe([[0.058, 0.04], [0.06, 0.06], [0.056, 0.12], [0.045, 0.148], [0.024, 0.162], [0, 0.166]], 18), -0.42, top(-0.42, -0.42), -0.42), { ...amber, head: true, crease: 60 });
-  for (const x of [-0.6, 0.6]) {
+  if (lamps === 'none' || lamps === 'spots') for (const x of [-0.6, 0.6]) {
     const y = 2.405, z = -0.96;
     kit.add(tube([[x, 2.2, z + 0.06], [x, y - 0.07, z + 0.02]], 0.014, 6), dark);
     lamp(kit, x, y, z, 0.082);

@@ -1,7 +1,7 @@
 import type { Spec } from '../types';
 
 const bronco: Spec = {
-  id: 'bronco', order: 9, name: 'Buckskin', blurb: 'Wide, planted and hard to stop',
+  id: 'bronco', order: 9, name: 'Buckskin', blurb: 'Broad shoulders, big tyres, always keen',
   paints: [
     { name: 'Ember orange', main: 0xd8602a, second: 0x2b2930 },
     { name: 'Harbour blue', main: 0x7f98a6, second: 0x2b2930 },
@@ -18,6 +18,6 @@ const bronco: Spec = {
     [-0.9, 1.2, -1.95], [0.9, 1.2, -1.95], [-0.72, 1.85, -0.46], [0.72, 1.85, -0.46], [-0.72, 1.85, 1.86], [0.72, 1.85, 1.86], [-0.75, 1.85, 0.7], [0.75, 1.85, 0.7],
     [-0.6, 2.03, -0.18], [0.6, 2.03, -0.18], [0.05, 2.18, 1.4], [0.17, 1.59, 2.3],
   ],
-  power: [26, 36], top: [5.7, 2.5], lock: 0.6, hook: [0.69, -2.2],
+  power: [31, 39], top: [5.7, 2.6], lock: 0.6, hook: [0.69, -2.2],
 };
 export default bronco;

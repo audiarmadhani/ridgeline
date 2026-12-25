@@ -1,3 +1,4 @@
+import type { Panel } from '../drive/controls';
 import type { Setup, Spec } from '../vehicles/types';
 import { choices, standard } from '../vehicles/workshop';
 
@@ -11,7 +12,7 @@ const usual: [number, number, number] = [2.45, 0.17, 8.8];
 const css = (v: number) => `#${v.toString(16).padStart(6, '0')}`;
 
 /** The panel where parts are swapped (B). Every change is fitted at once through `fit`; `look` swings the camera round to it. */
-export function createWorkshop(fit: (setup: Setup) => void, look: (view: [number, number, number] | null, panel: number) => void) {
+export function createWorkshop(fit: (setup: Setup) => void, look: (view: [number, number, number] | null, width: number, height: number) => void) {
   const panel = document.getElementById('workshop')!;
   let spec!: Spec, setup!: Setup, rows: { key: Key | null; buttons: HTMLButtonElement[]; row: HTMLElement }[] = [], at = 0;
 
@@ -20,7 +21,10 @@ export function createWorkshop(fit: (setup: Setup) => void, look: (view: [number
     const v = setup[b.dataset.key as Key], on = typeof v === 'boolean' ? v : String(v) === b.dataset.value;
     b.setAttribute('aria-pressed', String(on));
   } };
-  const face = (key: Key | null) => look((key && views[key]) ?? usual, panel.offsetWidth);
+  let shown: Key | null = null;
+  /** On a narrow screen the panel lies along the bottom. */
+  const tall = () => panel.offsetWidth > innerWidth * 0.9;
+  const face = (key: Key | null) => { shown = key; look((key && views[key]) ?? usual, tall() ? 0 : panel.offsetWidth, tall() ? panel.offsetHeight : 0); };
   function set(next: Setup, key: Key | null) { setup = next; fit(setup); mark(); face(key); }
 
   function draw() {
@@ -54,15 +58,17 @@ export function createWorkshop(fit: (setup: Setup) => void, look: (view: [number
     mark();
   }
 
-  const api = {
+  addEventListener('resize', () => { if (api.isOpen) face(shown); });
+  const api: Panel & { open(s: Spec, current: Setup): void } = {
+    passes: ['workshop', 'lights', 'time'],
     get isOpen() { return panel.hasAttribute('open'); },
-    open(s: Spec, current: Setup) {
+    open(s, current) {
       spec = s; setup = { ...current }; panel.setAttribute('open', ''); document.body.classList.add('working');
       draw(); at = 0; rows[0].buttons[setup.paint]?.focus({ preventScroll: true }); face(null);
     },
-    close() { if (!api.isOpen) return; panel.removeAttribute('open'); document.body.classList.remove('working'); (document.activeElement as HTMLElement | null)?.blur(); look(null, 0); },
+    close() { if (!api.isOpen) return; panel.removeAttribute('open'); document.body.classList.remove('working'); (document.activeElement as HTMLElement | null)?.blur(); look(null, 0, 0); },
     /** Arrow keys and the d-pad: up and down between rows, left and right between options. `press` picks the one in focus. */
-    move(dx: number, dy: number) {
+    move(dx, dy) {
       const row = rows[at], here = Math.max(0, row.buttons.indexOf(document.activeElement as HTMLButtonElement));
       if (dy) {
         at = Math.min(rows.length - 1, Math.max(0, at + dy));

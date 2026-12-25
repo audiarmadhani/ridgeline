@@ -1,7 +1,7 @@
 import type { Spec } from '../types';
 
 const fjcruiser: Spec = {
-  id: 'fjcruiser', order: 5, name: 'Pebble', blurb: 'Wide, planted and hard to see out of',
+  id: 'fjcruiser', order: 5, name: 'Pebble', blurb: 'Chunky, cheerful and hard to see out of',
   paints: [
     { name: 'Sun yellow', main: 0xdfa52c, second: 0xf3ecdc },
     { name: 'Voodoo blue', main: 0x3677b4, second: 0xf3ecdc },
@@ -20,6 +20,6 @@ const fjcruiser: Spec = {
     [-0.22, 0.75, 2.36], [-0.22, 1.54, 2.36], [0.42, 1.28, 2.14],
     [-0.56, 2.0, -0.2], [0.56, 2.0, -0.2], [-0.29, 1.97, 1.98], [0.54, 2.1, 1.56],
   ],
-  power: [24, 34], top: [5.7, 2.5], lock: 0.6, hook: [0.68, -2.23],
+  power: [24, 34], top: [5.5, 2.5], lock: 0.6, hook: [0.68, -2.23],
 };
 export default fjcruiser;

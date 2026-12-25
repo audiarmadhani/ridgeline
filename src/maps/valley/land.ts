@@ -41,7 +41,7 @@ export const SPIT: Line = [[-52, -126], [-60, -142], [-63, -158], [-59, -172]];
 /** Side tracks to the finds, kept open and faintly worn. */
 const DETOURS: Line[] = [[[-47, -103], [-51, -115], ...SPIT], [[151, -240], [163, -229], [174, -217], [183, -209]]];
 export const detourAt = (x: number, z: number) => (x > 135 && x < 195 && z < -195 && z > -252 ? toLine(DETOURS[1], x, z).d : x > -80 && x < -30 && z < -90 && z > -190 ? toLine(DETOURS[0], x, z).d : 1e9);
-const FLOOR = -0.42;
+const FLOOR = -0.42, SHOAL = -0.14;
 /** Distance to the middle of the gorge; past its last point the bowl of the waterfall begins. */
 export const gorgeAt = (x: number, z: number) => (x < 30 || x > 185 || z < -230 || z > -160 ? 1e9 : toLine(GORGE, x, z).d);
 
@@ -57,7 +57,7 @@ const LEGS: Leg[] = [
   // the shelf at the water's edge
   { half: 3.6, bank: 5, points: [[24, -123, 2.9], [36, -132, 2.2], [47, -141, 2.9], [57, -150, 2], [65, -162, 3], [70, -176, 2.2], [69, -190, 1.9], [71, -201, 0.4]] },
   // up the stream bed, under the bridge, and out by a steep cleft
-  { half: 3, bank: 3.5, cut: true, points: [[71, -201, 0.4], [79, -207, FLOOR], [92, -206, FLOOR], [104, -202.6, FLOOR], [118, -198, FLOOR], [128, -192, FLOOR], [135, -182, 0.5], [136, -171, 2.6], [132, -159, 6.3], [125, -148, 9.2], [115, -140, 11.4], [104, -141, 13], [97.5, -151, 14], [97.5, -165, 14.5], [98.8, -181, 14.5], [101.4, -194, 14.5]] },
+  { half: 3, bank: 3.5, cut: true, points: [[71, -201, 0.4], [79, -207, FLOOR], [92, -206, FLOOR], [104, -202.6, FLOOR], [112, -200.4, -0.16], [118, -198, SHOAL], [125, -194, -0.16], [130, -190, -0.3], [135, -182, 0.5], [136, -171, 2.6], [132, -159, 6.3], [125, -148, 9.2], [115, -140, 11.4], [104, -141, 13], [97.5, -151, 14], [97.5, -165, 14.5], [98.8, -181, 14.5], [101.4, -194, 14.5]] },
   // over the bridge, through the high bog, round and onto the crag above the lake
   { half: 3.4, bank: 7, points: [[106.6, -211.2, 14.5], [110, -222, 14.4], [121, -231, 14.2], [136, -235, 14.2], [150, -239, 14.3], [159, -248, 14.8], [156, -260, 15.8], [142, -266, 17.2], [125, -277, 19.2], [112, -295, 21.8], [106, -314, 25.4], crag(170, 74, 28.4), crag(180, 71.5, 29.6), crag(196, 70, 29.8), crag(208, 67, 32), crag(224, 62, 36.2), crag(234, 59.5, 38.8), [150, -402.5, 40.2], [159, -403, 41], [166, -398, 41.5], [168, -389.5, 42], [163, -382.5, 43.3], [154.5, -379, 47.5], crag(214, 38.5, 52), crag(195, 40, 53.8), crag(165, 38, 56.8), crag(140, 34, 59.6), crag(114, 28.5, 62), [177, -327.5, 63.4], [183.5, -335, 64], [183, -343, 64]] },
 ];
@@ -129,6 +129,8 @@ function blocks(x: number, z: number, size: number) {
   }
   return smooth(0, 0.5, b - a) * (0.35 + 0.65 * own);
 }
+/** 1 in the joints between the blocks of the shore, 0 on their backs. */
+export const joints = (x: number, z: number) => smooth(0.17, 0.05, blocks(x, z, 11));
 /** Turns a slope into broad treads and steep, rounded risers `step` metres high. */
 const terrace = (y: number, step: number) => { const q = y / step, f = Math.floor(q); return (f + smooth(0.42, 0.92, q - f)) * step; };
 
@@ -220,7 +222,8 @@ export function height(x: number, z: number) {
       const out = Math.min(g.d - w, bowl - 12.5 - 1.2 * noise(x / 7, z / 7)); // metres outside the floor
       if (out < 10) {
         const pool = smooth(6.5, 2.5, Math.hypot(x - FALL.poolX, z - FALL.poolZ)), bar = smooth(8.5, 5, Math.hypot(x - 149, z + 176));
-        const floor = lerp(FLOOR + 0.1 * noise(x / 4, z / 4), 0.35, bar) - 1.1 * pool;
+        // a bank of gravel under the stones of the crossing, so they stand out of the water
+        const shoal = smooth(12, 7, Math.hypot(x - 118.5, z + 197.6)), floor = lerp(lerp(FLOOR + 0.1 * noise(x / 4, z / 4), SHOAL, shoal), 0.35, bar) - 1.1 * pool;
         // two sheer lifts with a narrow shelf between them
         const wall = floor + (Math.max(h, floor) - floor) * (0.52 * smooth(0, 1.7, out) + 0.48 * smooth(2.1, 3.7, out));
         h = Math.min(h, wall);

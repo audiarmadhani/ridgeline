@@ -87,9 +87,16 @@ const trailApart = trailGrid.map(Math.abs);
 export const trailAt = (x: number, z: number) => { if (!insideMap(x, z)) return 1e9; const d = bilinear(trailApart, x, z); return d > 2.5 ? d : Math.abs(bilinear(trailGrid, x, z)); };
 
 export const decks = decksOf(obstacles, heightAt);
-export const stakes = stakesOf(obstacles, heightAt, wayOf(map, line));
+export const stakes = stakesOf(obstacles, heightAt, wayOf(map, line), wayOf(map, []));
 /** Something is in the way here: nothing should grow, stand or stop within `margin` metres of it. */
 export const inObstacle = (x: number, z: number, margin = 0) => covers(obstacles, x, z, margin);
+
+/** How far the ground falls away below (x, z) anywhere on a ring `r` metres around it. A stone must be sunk about that much, or part of it hangs in the air. */
+export function fallAt(x: number, z: number, r: number) {
+  const y = heightAt(x, z); let low = y;
+  for (let k = 0; k < 8; k++) low = Math.min(low, heightAt(x + Math.cos(k * 0.7854) * r, z + Math.sin(k * 0.7854) * r));
+  return y - low;
+}
 
 /** Up component of the surface normal: 1 is flat, 0 is a wall. */
 export function flatness(x: number, z: number, e = 1.5) {

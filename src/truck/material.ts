@@ -8,6 +8,8 @@ import {
   oneMinus, positionGeometry, positionWorld, pow, reflect, smoothstep, step, uniform, vec3, vec4,
 } from 'three/tsl';
 
+import { daylight } from '../look/lights';
+
 export function createUniforms(stripe: number) {
   return {
     head: uniform(0),
@@ -69,7 +71,9 @@ export function createBodyMaterial(u: TruckUniforms, wheel = false, stripes?: (b
   m.colorNode = vec4(c, 1);
   const headGlow = lin(0xffdc9c).mul(attribute('color', 'vec3') as any).mul(fx.z).mul(u.head).mul(3.5);
   const tailGlow = lin(0xff2a18).mul(fx.w).mul(max(u.brake.mul(4), u.head.mul(0.8)));
-  m.emissiveNode = headGlow.add(tailGlow);
+  // moonlight alone leaves it a black shape from behind, and it is what the eye follows: it keeps a little light of its own at night
+  const lift = c.mul(lin(0x9fb0ff)).mul(smoothstep(0.7, 0.2, daylight)).mul(normalWorld.y.mul(0.35).add(0.65)).mul(0.3);
+  m.emissiveNode = headGlow.add(tailGlow).add(lift);
   return m;
 }
 

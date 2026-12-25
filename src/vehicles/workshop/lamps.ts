@@ -13,9 +13,13 @@ function lamp(kit: Kit, x: number, y: number, z: number, r: number) {
   kit.add(box(0.03, r * 0.9, 0.03, 0.005).move(x, y - r * 1.05, z + r * 0.2), dark);
 }
 
-/** A pair low on the front, just above the bumper. */
-export function spots(kit: Kit, { front: { z, y, half } }: Mounts) {
-  for (const s of [-1, 1]) lamp(kit, s * Math.min(0.5, half * 0.6), y + 0.2, z - 0.2, 0.095);
+/** A pair standing on the front bumper: the vehicle's own, or one of the workshop's. */
+export function spots(kit: Kit, { front: { z, y, half }, spots: foot }: Mounts, own: boolean) {
+  const [fx, fy, fz] = own && foot ? foot : [Math.min(0.5, half * 0.6), y + 0.06, z - 0.18];
+  for (const s of [-1, 1]) {
+    lamp(kit, s * fx, fy + 0.14, fz - 0.02, 0.095);
+    kit.add(box(0.05, 0.014, 0.085, 0.004).move(s * fx, fy + 0.003, fz + 0.02), dark);
+  }
 }
 
 /** Four on a rail along the front edge of the roof. */

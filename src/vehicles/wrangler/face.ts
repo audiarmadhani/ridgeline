@@ -1,4 +1,4 @@
-import { box, circle, Kit, lathe, onFront, onSide, onTop, panel, poly, rect, rod, Soup, tube, type Corner, type P2 } from '../../truck/geo';
+import { box, circle, grow, Kit, lathe, onFront, onSide, onTop, panel, poly, rect, rod, Soup, tube, type Corner, type P2 } from '../../truck/geo';
 import type { Paint } from '../types';
 import { arch, AXLE, col, FLARE, HOOD, HOOD_BACK, hoodDrop, hoodHalf, LIP, NOSE, sculpt, SILL, slice, steps } from './shape';
 
@@ -88,6 +88,7 @@ export function buildFace(kit: Kit, paint: Paint) {
     kit.add(at([[0.046, -0.024], [0.045, -0.006], [0.041, -0.003], [0.038, -0.006]], 20), { color: col.chrome, gloss: 1, crease: 60 });
     kit.add(at([[0.039, -0.008], [0.03, 0.002], [0.016, 0.008], [0, 0.0095]], 20), { color: 0xdfe6f2, gloss: 0.5, head: true, crease: 60 });
   }
+  kit.add(onFront(panel(grow(poly(shell, 2), -0.008), { depth: 0.006, back: true }), NOSE + 0.078), dark); // no paint on the inside
   // Splash guard under it.
   kit.add(box(1.0, 0.13, 0.07, 0.012).move(0, 0.695, NOSE + 0.075), dark);
   kit.add(tube([[-0.5, 1.045, NOSE + 0.075], [0.5, 1.045, NOSE + 0.075]], 0.02, 6), dark);

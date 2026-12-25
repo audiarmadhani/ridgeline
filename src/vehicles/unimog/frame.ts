@@ -9,6 +9,7 @@ export function buildFrame(kit: Kit, spareAt: P3) {
   const top: P2[] = [[-2.06, 0.95], [-1.86, 0.97], [-1.68, 1.13], [-1.02, 1.13], [-0.8, 0.97], [0.62, 0.97], [0.86, 1.13], [2.28, 1.13]];
   kit.both(onSide(panel([...top, ...top.slice().reverse().map(([z, y]): P2 => [z, y - 0.15])], { depth: 0.07, bevel: 0.01, back: true }), 0.3), frame);
   for (const [z, y] of [[-1.98, 0.88], [-0.55, 0.9], [0.5, 0.9], [2.24, 1.05]]) kit.add(box(0.66, 0.12, 0.08, 0.012).move(0, y, z), frame);
+  kit.both(box(0.16, 0.24, 0.09, 0.01).move(0.36, 0.94, 2.235), frame); // hangers for the rear bumper
   // Engine sump ahead of the axle, gearbox behind it.
   kit.add(box(0.42, 0.24, 0.24, 0.04).move(0, 0.98, -1.76), dark);
   kit.add(box(0.44, 0.3, 0.75, 0.05).move(0, 0.92, -0.56), steel);
@@ -19,7 +20,7 @@ export function buildFrame(kit: Kit, spareAt: P3) {
 
   // Spring towers over the axles. The coils ride up inside them.
   for (const [z, y1] of [[-AXLE, 1.4], [AXLE, 1.34]]) {
-    kit.both(lathe([[0, 0.0], [0.07, 0], [0.094, 0], [0.098, 0.006], [0.098, y1 - 1.0], [0, y1 - 1.0]], 16).rotX(-Math.PI / 2).move(0.47, 1.0, z), frame);
+    kit.both(lathe([[0, 0.0], [0.07, 0], [0.084, 0], [0.088, 0.006], [0.088, y1 - 1.0], [0, y1 - 1.0]], 16).rotX(-Math.PI / 2).move(0.47, 1.0, z), frame);
     kit.both(box(0.14, 0.12, 0.12, 0.01).move(0.4, 1.07, z), frame);
   }
 

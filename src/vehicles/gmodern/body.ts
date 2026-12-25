@@ -99,7 +99,7 @@ function glasshouse(kit: Kit) {
   ];
   for (const [o, w] of upper) kit.both(lean(onSide(panel(o, { holes: [w], depth: 0.04, bevel: 0.01 }), cabX - 0.04)), skin);
   // Shut lines filled close to the surface: deep painted walls would glint in them.
-  for (const z of [A, B, C]) kit.both(onSide(panel(rect(z - 0.007, SILL + 0.01, z + 0.007, BELT - 0.012), { depth: 0.03 }), HALF - 0.039), dark);
+  for (const z of [A, B, C]) kit.both(onSide(panel(rect(z - 0.007, z === C ? 0.965 : SILL + 0.01, z + 0.007, BELT - 0.012), { depth: 0.03 }), HALF - 0.039), dark);
   for (const z of [B, C]) kit.both(lean(onSide(panel(rect(z - 0.007, Y0, z + 0.007, EAVE), { depth: 0.03 }), cabX - 0.0375)), dark);
   kit.both(lean(onSide(panel([[aPost(Y0) - 0.012, Y0], [aPost(Y0) + 0.004, Y0], [aPost(EAVE) + 0.004, EAVE], [aPost(EAVE) - 0.012, EAVE]], { depth: 0.03 }), cabX - 0.039)), dark);
   const liner: P2[] = [[aPost(1.3) - 0.03, 1.3], [dPost(1.3) + 0.03, 1.3], [dPost(EAVE) + 0.03, EAVE], [aPost(EAVE) - 0.03, EAVE]];
@@ -291,9 +291,9 @@ function interior(kit: Kit) {
   kit.add(box(0.68, 0.105, 0.004, 0.001).rotX(-0.15).move(-0.16, 1.336 + u, -0.453), { color: 0x4e86b8, head: true }); // one wide screen
   kit.add(box(0.26, 0.2, 0.7, 0.03).move(0, 1.12 + u, -0.1), dash);
   const ring: P3[] = circle(0.185, 22).map(([a, b]) => [a, b, 0]);
-  const wheel = tube(ring, 0.015, 6, [0, 0, 1], true).add(box(0.35, 0.04, 0.02, 0.008), box(0.04, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.055, 0.03, 12));
+  const wheel = tube(ring, 0.015, 6, [0, 0, 1], true).add(box(0.35, 0.04, 0.02, 0.008), box(0.04, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.055, 0.03, 12), rod(0.022, 0.24, 6).move(0, 0, -0.24));
   kit.add(wheel.rotX(-0.4).move(-0.38, 1.36 + u, -0.3), { color: 0x16141a });
-  kit.add(onScreen(box(0.2, 0.055, 0.02, 0.008).move(0, 1.89, -0.1)), dash); // rear-view mirror
+  kit.add(onScreen(box(0.2, 0.055, 0.02, 0.008).move(0, 1.89, -0.1).add(box(0.014, 0.014, 0.1, 0.002).move(0, 1.89, -0.055))), dash); // rear-view mirror
   // Camera cases and a folded blanket in the boot.
   kit.add(box(0.52, 0.26, 0.46, 0.03).move(0.36, 1.43, 1.84), { color: 0x34414a });
   kit.add(box(0.48, 0.12, 0.42, 0.04).move(0.36, 1.61, 1.84), { color: 0xd1a452 });

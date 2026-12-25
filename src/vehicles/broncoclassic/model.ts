@@ -12,6 +12,7 @@ const pillar = (y: number): [number, number, number] => [wide(y) + 0.045, y, scr
 const mounts: Mounts = {
   front: { z: NOSE, y: 0.6, half: 0.84 },
   rear: { z: TAIL, y: 0.575, half: 0.84 },
+  spots: [0.5, 0.633, -1.89],
   roof: { y: ROOF + 0.004, front: screenZ(EAVE) + 0.05, rear: 1.72, half: 0.7 },
   snorkel: [[wide(1.09), 1.09, -0.98], [HALF + 0.055, 1.09, -0.98], [HALF + 0.055, 1.14, -0.78], pillar(1.33), pillar(1.6), pillar(1.93)],
   gutter: { x: wide(EAVE) + 0.024, y: EAVE + 0.006, front: -0.38, rear: 1.72 },

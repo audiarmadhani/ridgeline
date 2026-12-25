@@ -1,7 +1,7 @@
 import {
   bend, box, circle, type Kit, lathe, onFront, onRear, onSide, panel, poly, rect, rod, Soup, tube, type P2, type P3, type Style,
 } from '../../truck/geo';
-import { amber, BED0, BED1, chrome, cream, dark, FLOOR, frame, lining, RAIL, rope, steel, steps, tail, wood, woodDark } from './dims';
+import { amber, AXLE, BED0, BED1, chrome, cream, dark, FLOOR, frame, lining, RAIL, rope, steel, steps, tail, wood, woodDark } from './dims';
 
 const OUT = 1.0, MIDDLE = (BED0 + BED1) / 2, LONG = BED1 - BED0;
 const HEM = 1.7, BOWS = steps(BED0 + 0.01, BED1 + 0.02, 4);
@@ -26,7 +26,7 @@ export function buildBed(kit: Kit, boards: Style, canvas: Style) {
   kit.add(box(2 * OUT - 0.02, 0.05, LONG, 0.008).move(0, FLOOR - 0.03, MIDDLE), frame);
   for (let i = 0; i < 9; i++) kit.add(box(0.205, 0.016, LONG - 0.06, 0.005).move((i - 4) * 0.213, FLOOR - 0.002, MIDDLE), woodDark);
   kit.both(box(0.09, 0.21, LONG - 0.08, 0.012).move(0.33, 1.235, MIDDLE), frame);
-  for (const z of steps(BED0 + 0.06, BED1 - 0.1, 4)) kit.add(box(1.94, 0.07, 0.07, 0.01).move(0, FLOOR - 0.085, z), frame);
+  for (const z of steps(BED0 + 0.06, BED1 - 0.1, 4)) { const h = Math.abs(z - AXLE) < 0.2 ? 0.034 : 0.07; kit.add(box(1.94, h, 0.07, 0.01).move(0, FLOOR - 0.05 - h / 2, z), frame); } // shallow over the wheels
 
   // ---- drop sides: three boards each, dark behind the gaps, posts, hinges and latches
   const wall = (from: number, to: number, lay: (s: Soup, d: number) => Soup) => {
@@ -135,6 +135,7 @@ function lamps(kit: Kit) {
   // Blank number plate on the left, and a rubber flap behind each wheel.
   kit.add(box(0.42, 0.13, 0.014, 0.004).move(-0.3, 1.24, BED1 + 0.012), dark);
   kit.add(box(0.395, 0.105, 0.01, 0.003).move(-0.3, 1.24, BED1 + 0.02), cream);
+  for (const x of [-0.42, -0.18]) kit.add(box(0.03, 0.06, 0.1, 0.006).move(x, 1.285, BED1 - 0.04), dark);
 }
 
 /** What the truck carries and what hangs on it. All of it can be left at home. */
@@ -157,6 +158,7 @@ export function buildGear(kit: Kit) {
   kit.add(up([[0.034, 0.038], [0.046, 0.075], [0.034, 0.115]]), { color: 0xffe2a4, head: true, crease: 60 });
   kit.add(up([[0.036, 0.113], [0.044, 0.12], [0.02, 0.15], [0.022, 0.16], [0, 0.165]]), { color: 0xb8412f, gloss: 0.5 });
   kit.add(tube(bend([[lx - 0.054, ly + 0.03, lz], [lx - 0.054, ly + 0.14, lz], [lx, ly + 0.27, lz], [lx + 0.054, ly + 0.14, lz], [lx + 0.054, ly + 0.03, lz]], 0.04, 3), 0.005, 4), steel);
+  kit.add(tube([[lx, ly + 0.24, lz], [lx, 2.54, lz]], 0.004, 4), steel);
 
   // ---- spade and pick on the headboard rack, business end up
   const z = BED0 - 0.055;

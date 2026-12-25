@@ -159,7 +159,7 @@ function buildInterior(kit: Kit, paint: Paint) {
   // Fold-up benches along the sides at the back.
   for (const s of [-1, 1]) {
     kit.add(box(0.26, 0.09, 0.95, 0.03).move(s * 0.55, 1.17, 1.15), seat);
-    kit.add(box(0.07, 0.24, 0.95, 0.03).move(s * 0.68, 1.36, 1.15), seat);
+    kit.add(box(0.07, 0.3, 0.95, 0.03).move(s * 0.68, 1.33, 1.15), seat);
   }
   kit.add(box(1.44, 0.2, 0.16, 0.03).move(0, 1.2, -0.35), { color: paint.main, gloss: 0.5 }); // painted metal dash
   kit.add(box(0.3, 0.1, 0.03, 0.01).move(-0.34, 1.24, -0.262), dark);

@@ -3,7 +3,7 @@ import { normalWorldGeometry, positionWorld, smoothstep, texture, vec2, mix } fr
 import { BOULDER, createBoulders, type RockModel } from '../../flora';
 import { carve, type RockForm } from '../../flora/rock';
 import { palette } from '../../look/palette';
-import { noiseTex } from '../../world/ground';
+import { noiseTex, steepShade } from '../../world/ground';
 import { map } from '../current';
 import { clamp01, lerp, noise, smooth } from '../../world/noise';
 import { BRIDGE } from './land';
@@ -15,7 +15,7 @@ const material = new MeshLambertNodeMaterial({ vertexColors: true });
 {
   const p = positionWorld as N, broad = texture(noiseTex, p.xz.div(41)) as N, fine = texture(noiseTex, p.xz.div(9)) as N;
   const band = (texture(noiseTex, vec2(p.y.div(31).add(broad.g.mul(0.08)), 0.37)) as N).b.sub(0.5);
-  material.colorNode = mix(palette.rock, palette.rockWarm, smoothstep(0.35, 0.65, broad.g)).mul(fine.g.mul(0.1).add(0.95)).mul(band.mul(map.backdrop.strata * 0.45).add(1)).mul((normalWorldGeometry as N).y.mul(0.15).add(0.85));
+  material.colorNode = mix(palette.rock, palette.rockWarm, smoothstep(0.35, 0.65, broad.g)).mul(fine.g.mul(0.1).add(0.95)).mul(band.mul(map.backdrop.strata * 0.45).add(1)).mul((normalWorldGeometry as N).y.mul(0.15).add(0.85)).mul(steepShade((normalWorldGeometry as N).y));
 }
 
 /** Paints a crease of warm shade along the foot and under the belly of each stone. */

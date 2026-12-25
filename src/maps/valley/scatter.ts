@@ -5,7 +5,7 @@ import { createCanoe, createFirePlace, createRopeRail, createTent } from '../../
 import { createValleyFoam, createValleySpray, createValleyStream, type Row } from '../../flora/valleyWater';
 import { createCabin, createCairn, createLog, createSign } from '../../landmarks';
 import { hex } from '../../look/palette';
-import { flatness, HALF, heightAt, insideMap, obstacles, trailAt } from '../../world/height';
+import { fallAt, flatness, HALF, heightAt, insideMap, obstacles, trailAt } from '../../world/height';
 import { clamp01, fbm, lerp, noise, smooth } from '../../world/noise';
 import { bridgeForm, world } from '../../world/obstacles';
 import type { ScatterKit } from '../../world/scatter';
@@ -94,7 +94,10 @@ export function scatter(kit: ScatterKit) {
     const r = rocks[model].radius * s * Math.max(opts.stretch?.x ?? 1, opts.stretch?.z ?? 1), d = Math.min(wayAt(x, z).d, detourAt(x, z) + 0.6);
     if (d < Math.min(12.9, gap + r * 0.92) || trailAt(x, z) < gap + r * 0.92 || Math.hypot(x - CABIN.x, z - CABIN.z) < 7 + r || Math.hypot(x - CRAG.x, z - CRAG.z) < CRAG.top - 1 + r || Math.hypot(x, z) < 7 + r) return false;
     if (gorgeAt(x, z) < 14 && Math.hypot(x - BRIDGE.x, z - BRIDGE.z) < 11.5 + r && heightAt(x, z) > 6) return false;
-    put(boulders, x, z, s, grey(), { model, tilt: 0.22, sink: 0.28, ...opts });
+    // sunk as far as the ground falls away under it; left out where that would swallow it, on a wall
+    const fall = fallAt(x, z, Math.min(r, rocks[model].radius * s) * 0.85) / s;
+    if (fall > 1.3) return false;
+    put(boulders, x, z, s, grey(), { model, tilt: 0.22, ...opts, settle: false, sink: (opts.sink ?? 0.28) + Math.max(0, fall - 0.25) });
     return true;
   };
   const round = () => BOULDER.round + Math.floor(rnd() * 3);
@@ -130,10 +133,19 @@ export function scatter(kit: ScatterKit) {
   for (let i = 0; i < 24; i++) { const a = rnd() * 6.28, r = 15.5 + rnd() * 5, x = 150 + Math.cos(a) * r, z = -185 + Math.sin(a) * r; if ((creek(x, z) > 6.5 || x < 150) && flatness(x, z) > 0.72) rock(x, z, lerp(1.8, 4.2, rnd()), round(), 3.4, { sink: 0.35 }); }
 
   // The crag: slabs stand shoulder to shoulder on the uphill side of the ledge, broken by gaps of grass, with a kerb on the outside.
+  const feet: [number, number, number][] = [], ends: [number, number, number][] = [];
   for (const [from, to, up] of [[628, 792, 1], [828, 912, -1]] as const) {
+    let row = false;
     for (let s = from; s < to;) {
       const size = lerp(2.6, 5.4, rnd()), q = along(s, up * (4.0 + size * 0.56));
-      if (noise(s / 11, 3.7) > -0.2) put(boulders, q.x, q.z, size, grey(), { model: BOULDER.cliff, turn: q.heading + Math.PI / 2 + (rnd() - 0.5) * 0.5, tilt: 0.09, sink: Math.max(0, heightAt(q.x, q.z) - q.y) / size + 0.3, stretch: new Vector3(1, lerp(0.85, 1.25, rnd()), 1) });
+      // its foot is level with the way; where the ground under it is lower than that, the slab would hang on the wall below
+      const deep = Math.max(0, heightAt(q.x, q.z) - q.y), gap = q.y - (heightAt(q.x, q.z) - fallAt(q.x, q.z, size * 0.6)), tall = lerp(0.85, 1.25, rnd()), skew = rnd() - 0.5;
+      const bulge = Math.max(...[-0.5, -0.25, 0, 0.25, 0.5].map((e) => { const f = along(s + e * size, up * 4.1); return heightAt(f.x, f.z) - q.y; })); // a wall that swells in front of a slab would cut its foot to a point
+      const stands = noise(s / 11, 3.7) > -0.2 && gap < size * 1.2 && bulge < 1;
+      if (stands) for (const e of [-0.62, -0.42, 0.42, 0.62]) feet.push([s + e * size, up, size]);
+      if (stands && !row) ends.push([s - size * 0.72, up, size]);
+      row = stands;
+      if (stands) put(boulders, q.x, q.z, size, grey(), { model: BOULDER.cliff, turn: q.heading + Math.PI / 2 + skew * 0.5, tilt: 0.09, settle: false, sink: deep / size + 0.3 + Math.max(0, gap / size - 0.6), stretch: new Vector3(1, tall, 1) });
       s += size * 0.92;
     }
     for (let s = from; s < to; s += 1.5) { const size = lerp(0.4, 1.3, rnd() * rnd()), q = along(s, -up * (4 + size * 1.2 + rnd() * 0.6)); if (noise(q.x / 12, q.z / 12) > -0.12 && flatness(q.x, q.z) > 0.72) rock(q.x, q.z, size, round(), 3.4, { tilt: 0.4, sink: 0.3 }); }
@@ -213,4 +225,8 @@ export function scatter(kit: ScatterKit) {
     if (noise(x / 150 + 3, z / 150) > 0.3) put(leafy, x, z, lerp(0.9, 1.4, rnd()), autumn(x, z));
     else conifer(x, z, lerp(0.8, 1.6, rnd()));
   }
+  // rubble at the corners of the slabs, where the slope would cut them to a point. Last, so that nothing else moves
+  for (const [at, up, size] of feet) { const big = lerp(0.45, 1.05, rnd()) * Math.min(1.15, size / 4), q = along(at, up * (3.6 + big * 1.3 + rnd() * 0.5)); rock(q.x, q.z, big, round(), 2.9, { tilt: 0.4, sink: 0.25 }); }
+  // and heaped against the first slab of each row, whose whole side can be seen
+  for (const [at, up, size] of ends) for (const [k, off] of [[0.4, 0.35], [0.28, 0], [0.22, 0.75]]) { const big = size * k * lerp(0.85, 1.1, rnd()), q = along(at + (rnd() - 0.5) * size * 0.3, up * (3.5 + big * 1.25 + off * size)); rock(q.x, q.z, big, round(), 2.9, { tilt: 0.3, sink: 0.2 }); }
 }

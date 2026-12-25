@@ -15,8 +15,8 @@ const DEFAULTS: Record<'dusk' | 'night', TimeOfDay> = {
     palette: { sun: 0xffa07a, ambientSky: 0xa07ad0, ambientGround: 0x8a4a78, skyZenith: 0x9a6fc0, skyMid: 0xf07a9c, skyHorizon: 0xffb48a, cloud: 0xff9a8a, fogNear: 0xd8708f, fogFar: 0xf58a94, fogSun: 0xffb070 },
   },
   night: {
-    sun: [-sx * 0.8, 0.62, -sz - 0.35], sunIntensity: 1.15, ambientIntensity: 1.15,
-    palette: { sun: 0x6f8cff, ambientSky: 0x3a4fd6, ambientGround: 0x2a2374, skyZenith: 0x141a42, skyMid: 0x2c2c68, skyHorizon: 0x5a4a8c, cloud: 0x3c3a78, fogNear: 0x2a2f66, fogFar: 0x453f82, fogSun: 0x6a6ab8 },
+    sun: [-sx * 0.8, 0.62, -sz - 0.35], sunIntensity: 1.3, ambientIntensity: 1.5,
+    palette: { sun: 0x6f8cff, ambientSky: 0x3a4fd6, ambientGround: 0x3b3786, skyZenith: 0x141a42, skyMid: 0x2c2c68, skyHorizon: 0x5a4a8c, cloud: 0x3c3a78, fogNear: 0x2a2f66, fogFar: 0x453f82, fogSun: 0x6a6ab8 },
   },
 };
 
@@ -55,6 +55,7 @@ export function createDaytime(lights: ReturnType<typeof addLights>) {
       now = name; blend = instant ? 1 : 0; apply();
     },
     next(): TimeName { const n = now === 'day' ? 'dusk' : now === 'dusk' ? 'night' : 'day'; this.set(n); return n; },
-    update(dt: number) { if (blend < 1) { blend = Math.min(1, blend + dt / 4); apply(); } },
+    /** True while the light is changing. */
+    update(dt: number) { if (blend >= 1) return false; blend = Math.min(1, blend + dt / 4); apply(); return true; },
   };
 }

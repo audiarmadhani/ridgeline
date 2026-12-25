@@ -8,7 +8,7 @@ for (const id of ids.length ? ids : ['valley', 'forest', 'jungle', 'snow', 'dese
   const row = { id };
   for (const off of (process.env.OFF ?? '|shadow|grass|trees|water|post').split('|')) {
     const t = performance.now();
-    await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&dpr=1.5&bench=1${off && `&off=${off}`}`);
+    await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&dpr=1.5&bench=1${off && `&off=${off}`}`, { timeout: 200000 });
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
     if (!off) row.load = Math.round((performance.now() - t) / 100) / 10;
     const { ms } = await page.evaluate(() => window.__stats);

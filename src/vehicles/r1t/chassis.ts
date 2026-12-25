@@ -8,7 +8,10 @@ export function axleMesh(kit: Kit, front: boolean) {
   kit.add(onSide(lathe([[0, -0.21], [0.075, -0.205], [0.098, -0.18], [0.102, 0.06], [0.09, 0.085], [0.09, 0.17], [0.07, 0.2], [0, 0.205]], 18)).move(0, 0.03, 0), silver);
   for (let i = 0; i < 4; i++) kit.add(onSide(lathe([[0.1, -0.006], [0.112, -0.004], [0.112, 0.004], [0.1, 0.006]], 18)).move(-0.15 + i * 0.05, 0.03, 0), silver);
   kit.add(box(0.2, 0.12, 0.2, 0.03).move(0.05, 0.02, dir * 0.12), silver);
+  // carrier for the wishbones' inner pivots
+  for (const z of [-0.2, 0.2]) kit.add(box(0.56, 0.035, 0.05, 0.008).move(0, -0.075, z), black);
   for (const s of [-1, 1]) {
+    kit.add(rod(0.02, 0.6, 8).move(s * 0.27, -0.075, -0.3), black);
     // half shaft with a rubber boot at each end
     kit.add(onSide(rod(0.022, hub - 0.17, 10)).scale(s, 1, 1).move(s * 0.19, 0.0, 0), steel);
     for (const x of [0.25, hub - 0.07]) kit.add(onSide(lathe([[0.024, -0.06], [0.036, -0.04], [0.03, -0.028], [0.046, -0.008], [0.038, 0.004], [0.058, 0.03], [0.058, 0.055], [0.02, 0.06]], 12)).scale(s, 1, 1).move(s * x, 0, 0), black);

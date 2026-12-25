@@ -41,10 +41,10 @@ export const taper = (s: Soup) => s.map((x, y, z) => [x * (1 - 0.045 * Math.min(
 /** Bonnet and wing tops fall away towards the nose. */
 export const hoodDrop = (z: number) => Math.min(0, (z + 0.8) * 0.052);
 
-/** Squared wheel arch around z = c, open at the bottom. `o` grows it outwards. */
-export function arch(c: number, o = 0, bottom = 0.54, radius = 0.09): P2[] {
-  const lower = 0.54 + 1.074 * o - (bottom - 0.54) * 0.391, upper = 0.36 + 0.683 * o;
-  return poly([[c - lower, bottom], [c - upper, 1.0 + o, radius + o * 0.6], [c + upper, 1.0 + o, radius + o * 0.6], [c + lower, bottom]]);
+/** Squared wheel arch around z = c, open at the bottom. `o` grows it outwards. The tyre comes up to 1.01 on its bump stop, so the opening is higher than the flare looks. */
+export function arch(c: number, o = 0, bottom = 0.54, radius = 0.09, top = 1.024): P2[] {
+  const lower = 0.54 + 1.074 * o - (bottom - 0.54) * 0.391, upper = 0.36 + 0.683 * o - (top - 1) * 0.391;
+  return poly([[c - lower, bottom], [c - upper, top + o, radius + o * 0.6], [c + upper, top + o, radius + o * 0.6], [c + lower, bottom]]);
 }
 
 export const colors = {

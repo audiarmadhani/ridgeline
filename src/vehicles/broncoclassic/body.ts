@@ -144,7 +144,7 @@ function interior(kit: Kit, paint: Paint) {
   kit.add(rod(0.016, 0.22, 8).rotX(-0.5).move(-0.37, 1.22, -0.4), dark);
   kit.add(tube([[0.02, 1.02, -0.12], [0.03, 1.27, -0.06]], 0.009, 6), dark);
   kit.add(lathe([[0, -0.024], [0.018, -0.018], [0.025, 0], [0.018, 0.018], [0, 0.024]], 10).move(0.03, 1.28, -0.06), dark);
-  kit.add(onScreen(box(0.2, 0.05, 0.02, 0.008).move(0, 1.67, -0.1)), dark);
+  kit.add(onScreen(box(0.2, 0.05, 0.02, 0.008).move(0, 1.67, -0.1).add(box(0.014, 0.014, 0.1, 0.002).move(0, 1.67, -0.055))), dark);
   // A picnic basket and folded blankets behind the bench.
   kit.add(box(0.46, 0.24, 0.32, 0.03).move(0.3, 1.2, 1.55), { color: 0xb98a50 });
   kit.add(box(0.47, 0.03, 0.33, 0.01).move(0.3, 1.31, 1.55), { color: 0x8a6034 });

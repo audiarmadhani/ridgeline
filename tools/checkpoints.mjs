@@ -6,7 +6,7 @@ let bad = 0;
 for (const id of ids.length ? ids : ['valley', 'forest', 'jungle', 'snow', 'desert']) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
-  await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&dpr=1&chase=1&off=grass,shadow,water,post${process.env.CAR ? `&car=${process.env.CAR}` : ''}`);
+  await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&dpr=1&chase=1&off=grass,shadow,water,post${process.env.CAR ? `&car=${process.env.CAR}` : ''}`, { timeout: 200000 });
   await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
   const rows = await page.evaluate(() => {
     const g = window.__game, v = g.driver.vehicle, still = { steer: 0, throttle: 0, brake: 0, handbrake: false }; g.stop();

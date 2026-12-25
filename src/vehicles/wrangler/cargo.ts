@@ -8,7 +8,7 @@ const BAY = 0.876;
 const trim = { color: col.trim, crease: 60 }, strap = { color: col.strap }, steel = { color: col.steel };
 
 /** A surfboard on two padded bars, a sleeping bag beside it. */
-export function buildRoof(kit: Kit) {
+export function buildRoof(kit: Kit, fitted: Setup) {
   const gutter = cabin(EAVE) + 0.012, bar = EAVE + 0.135, bars = [0.08, 1.2];
   for (const z of bars) {
     kit.add(onSide(rod(0.016, 1.36, 8)).move(-0.68, bar, z), trim);
@@ -17,14 +17,13 @@ export function buildRoof(kit: Kit) {
     kit.add(onSide(rod(0.03, 0.44, 10, 0.012)).move(-0.4, bar, z), { color: 0x44414b, crease: 60 }); // foam sleeve
   }
   // Outline from tail to nose, drawn as half widths.
-  const Z0 = -0.72, L = 2.32, W = 0.265, X = -0.17, base = bar + 0.036;
+  const Z0 = ['roof', 'bar', 'all'].includes(fitted.lamps) ? -0.45 : -0.72, // further back behind lamps on the roof
+    L = 2.32, W = 0.265, X = -0.17, base = bar + 0.036;
   const half = steps(0, Math.PI, 18).map((a) => (1 - Math.cos(a)) / 2).map((t): [number, number] => [W * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.92)), 0.52) * (0.86 + 0.14 * Math.sin(Math.PI * t)), Z0 + L * t]);
   const outline = (k: number, d = 0): P2[] => [...half.map(([w, z]): P2 => [Math.max(0.004, w * k - d), z]), ...half.slice(1, -1).reverse().map(([w, z]): P2 => [-Math.max(0.004, w * k - d), z])];
   // both ends lift, the nose more
-  const rocker = (s: Soup) => slice(s, 2, steps(Z0 + 0.15, Z0 + L - 0.15, 9)).map((x, y, z) => {
-    const t = (z - Z0 - L * 0.55) / (L / 2);
-    return [x + X, base + y + (t < 0 ? 0.11 : 0.05) * Math.abs(t) ** 2.6, z];
-  });
+  const rise = (z: number) => { const t = (z - Z0 - L * 0.55) / (L / 2); return (t < 0 ? 0.11 : 0.05) * Math.abs(t) ** 2.6; };
+  const rocker = (s: Soup) => slice(s, 2, steps(Z0 + 0.15, Z0 + L - 0.15, 9)).map((x, y, z) => [x + X, base + y + rise(z), z]);
   const cream = { color: col.foam, gloss: 0.5 };
   kit.add(rocker(onTop(panel(outline(1), { depth: 0.036, bevel: 0.03, segments: 3 }), 0.018)), cream);
   kit.add(rocker(onTop(panel(outline(1), { depth: 0.019, bevel: 0.016, segments: 2 })).scale(1, -1, 1).move(0, 0.0185, 0)), cream);
@@ -37,7 +36,10 @@ export function buildRoof(kit: Kit) {
   kit.add(on(side(0.05, 0.13, Z0 + 0.2, Z0 + L - 0.3)), { color: col.teal, gloss: 0.5 });
   kit.add(on(side(0.145, 0.165, Z0 + 0.3, Z0 + L - 0.4)), { color: 0xe0a33a, gloss: 0.5 });
   kit.add(on(side(-0.005, 0.005, Z0 + 0.1, Z0 + L - 0.1)), { color: 0x9a7448 });
-  for (const z of bars) kit.add(tube(bend([[X - 0.29, bar - 0.01, z], [X - 0.285, base + 0.05, z], [X - 0.2, base + 0.066, z], [X + 0.2, base + 0.066, z], [X + 0.285, base + 0.05, z], [X + 0.29, bar - 0.01, z]], 0.03, 3), [0.02, 0.004]), strap);
+  for (const z of bars) {
+    const h = base + Math.max(0, rise(z) - 0.011);
+    kit.add(tube(bend([[X - 0.29, bar - 0.01, z], [X - 0.285, h + 0.05, z], [X - 0.2, h + 0.066, z], [X + 0.2, h + 0.066, z], [X + 0.285, h + 0.05, z], [X + 0.29, bar - 0.01, z]], 0.03, 3), [0.02, 0.004]), strap);
+  }
   duffel(kit, (s) => s.rotY(0.03).move(0.4, bar + 0.012, 0.64), 1.2, 0.115, 0x55683f);
 }
 

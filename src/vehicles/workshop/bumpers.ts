@@ -51,7 +51,8 @@ export function frontTube(kit: Kit, { front: { z, y, half } }: Mounts) {
   kit.add(tube(bend([[-0.3, y + 0.05, zf], [-0.2, y + 0.3, zf - 0.1], [0.2, y + 0.3, zf - 0.1], [0.3, y + 0.05, zf]], 0.09, 6), 0.03, 10), tubeStyle);
   kit.both(box(0.05, 0.12, 0.3, 0.012).move(0.42, y - 0.03, z - 0.05), dark);
   kit.add(onFront(panel(poly([[-0.26, y - 0.11, 0.02], [0.26, y - 0.11, 0.02], [0.2, y + 0.04, 0.02], [-0.2, y + 0.04, 0.02]]), { holes: [-0.1, 0, 0.1].map((x) => circle(0.027, 12, x, y - 0.035)), depth: 0.012, bevel: 0.004, back: true }), zf + 0.03), { color: colors.steel });
-  kit.add(box(half * 0.9, 0.012, 0.32, 0.004).rotX(-0.45).move(0, y - 0.17, z - 0.02), steel);
+  kit.add(box(half * 0.9, 0.012, 0.32, 0.004).rotX(0.45).move(0, y - 0.175, z - 0.02), steel);
+  kit.both(tube([[half * 0.42, y - 0.24, z + 0.1], [0.415, y - 0.05, z + 0.08]], [0.022, 0.008], 6), dark);
   for (const s of [-1, 1]) shackle(kit, s * 0.32, y - 0.02, zf - 0.045, -1);
 }
 
@@ -72,7 +73,7 @@ export function rearSteel(kit: Kit, { rear: { z, y, half } }: Mounts) {
 /** Tube rear bumper with corner hoops. */
 export function rearTube(kit: Kit, { rear: { z, y, half } }: Mounts) {
   const w = half + 0.03, zr = z + 0.17, s0 = { ...plate, crease: 60 };
-  kit.add(tube(bend([[-w, y + 0.03, z - 0.2], [-w, y + 0.03, z + 0.06], [-w * 0.72, y + 0.03, zr], [w * 0.72, y + 0.03, zr], [w, y + 0.03, z + 0.06], [w, y + 0.03, z - 0.2]], 0.09, 5), 0.038, 12), s0);
+  kit.add(tube(bend([[-w, y + 0.03, z - 0.12], [-w, y + 0.03, z + 0.06], [-w * 0.72, y + 0.03, zr], [w * 0.72, y + 0.03, zr], [w, y + 0.03, z + 0.06], [w, y + 0.03, z - 0.12]], 0.09, 5), 0.038, 12), s0);
   kit.add(tube(bend([[-w * 0.6, y + 0.03, zr], [-w * 0.52, y - 0.11, zr - 0.03], [w * 0.52, y - 0.11, zr - 0.03], [w * 0.6, y + 0.03, zr]], 0.06, 4), 0.026, 10), s0);
   for (const x of [-0.24, 0.24]) kit.add(tube([[x, y + 0.03, zr], [x, y - 0.11, zr - 0.03]], 0.02, 8), s0);
   kit.both(box(0.06, 0.12, 0.3, 0.012).move(0.42, y - 0.02, z + 0.02), dark);

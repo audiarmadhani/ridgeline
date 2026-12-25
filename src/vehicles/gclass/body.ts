@@ -81,7 +81,7 @@ function glasshouse(kit: Kit) {
   ];
   for (const [o, w] of upper) kit.both(lean(onSide(panel(o, { holes: [w], depth: 0.04, bevel: 0.01 }), cabX - 0.04)), skin);
   // Shut lines filled close to the surface: deep painted walls would glint in them.
-  for (const z of [A, B, C]) kit.both(onSide(panel(rect(z - 0.007, SILL + 0.01, z + 0.007, BELT - 0.012), { depth: 0.03 }), HALF - 0.039), dark);
+  for (const [z, foot] of [[A, SILL + 0.01], [B, SILL + 0.01], [C, 0.88]]) kit.both(onSide(panel(rect(z - 0.007, foot, z + 0.007, BELT - 0.012), { depth: 0.03 }), HALF - 0.039), dark);
   for (const z of [B, C]) kit.both(lean(onSide(panel(rect(z - 0.007, Y0, z + 0.007, EAVE), { depth: 0.03 }), cabX - 0.0375)), dark);
   kit.both(lean(onSide(panel([[aPost(Y0) - 0.012, Y0], [aPost(Y0) + 0.004, Y0], [aPost(EAVE) + 0.004, EAVE], [aPost(EAVE) - 0.012, EAVE]], { depth: 0.03 }), cabX - 0.039)), dark);
   const liner: P2[] = [[aPost(1.1) - 0.03, 1.1], [dPost(1.1) + 0.03, 1.1], [dPost(EAVE) + 0.03, EAVE], [aPost(EAVE) - 0.03, EAVE]];
@@ -248,11 +248,11 @@ function interior(kit: Kit) {
   kit.add(box(1.3, 0.42, 0.13, 0.04).rotX(0.14).move(0, 1.32, 1.12), seat);
   kit.add(box(1.42, 0.16, 0.24, 0.02).move(0, 1.2, -0.56), dash);
   kit.add(box(0.42, 0.1, 0.14, 0.015).move(-0.36, 1.31, -0.54), dash);
-  kit.both(box(0.02, 0.05, 0.6, 0.008).move(0.05, 1.3, -0.4).scale(1, 1, 0.1), dash);
+  kit.add(tube([[0, 1.08, -0.2], [0, 1.3, -0.26]], 0.01, 5).add(box(0.032, 0.045, 0.032, 0.01).move(0, 1.31, -0.262)), dash); // gear lever
   const ring: P3[] = circle(0.195, 22).map(([a, b]) => [a, b, 0]);
-  const wheel = tube(ring, 0.013, 6, [0, 0, 1], true).add(box(0.37, 0.035, 0.02, 0.008), box(0.035, 0.18, 0.02, 0.008).move(0, -0.095, 0), rod(0.05, 0.03, 12));
+  const wheel = tube(ring, 0.013, 6, [0, 0, 1], true).add(box(0.37, 0.035, 0.02, 0.008), box(0.035, 0.18, 0.02, 0.008).move(0, -0.095, 0), rod(0.05, 0.03, 12), rod(0.022, 0.24, 6).move(0, 0, -0.24));
   kit.add(wheel.rotX(-0.4).move(-0.36, 1.37, -0.3), { color: 0x16141a });
-  kit.add(onScreen(box(0.2, 0.055, 0.02, 0.008).move(0, 1.73, -0.1)), dash); // rear-view mirror
+  kit.add(onScreen(box(0.2, 0.055, 0.02, 0.008).move(0, 1.73, -0.1).add(box(0.014, 0.014, 0.075, 0.002).move(0, 1.74, -0.068))), dash); // rear-view mirror
   // Blankets and a cool box in the boot.
   kit.add(box(0.5, 0.3, 0.44, 0.03).move(0.34, 1.24, 1.76), { color: 0xd9cdb4 });
   kit.add(box(0.51, 0.05, 0.45, 0.02).move(0.34, 1.4, 1.76), { color: 0x7d3a2c });

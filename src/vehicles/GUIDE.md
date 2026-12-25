@@ -19,6 +19,8 @@ Colours for vertices come from `hex` in `src/look/palette.ts` and `colors` in `d
 - `body` holds no bumpers, no roof rack, no luggage, no snorkel and no extra lamps. It must look finished without them: no holes, no floating brackets. The winch goes with the front bumper.
 - Your own versions of those go in `bumperFront`, `bumperRear`, `roof` and `gear`. By default the vehicle shows them all, so they still make its first impression.
 - Fill in `mounts` exactly (see `types.ts`): shared steel bumpers, light bars, racks, tents, awnings, snorkels and can holders are placed from those numbers.
+- `mounts.spots` is where a driving lamp stands on your own front bumper. Set it unless the bumper is as deep as the workshop's.
+- `roof` and `gear` get the fitted setup: keep long loads clear of roof lamps, and leave out what `fitted` replaces.
 - Another part of the shared code may lift the body a few centimetres over bigger tyres. You need not do anything for that.
 
 **Must hold.**

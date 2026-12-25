@@ -15,12 +15,12 @@ const obstacles: Obstacle[] = [
   { ...on(SLOT, 53), kind: 'steps', count: 7, tread: 1.55, width: 6, name: 'Mason\'s Stair', tip: 'The builders of the aqueduct cut these.' },
   { ...on(SLOT, 88), kind: 'lean', length: 12, width: 4, lean: 0.17, name: 'The Squeeze', tip: 'Fold your mirrors.' },
   { ...on(FLOOR, 21), kind: 'pool', length: 14, width: 6.4, depth: 0.62, name: 'Cold Pool', tip: 'Deeper than it looks. There are posts to winch from.' },
-  { ...on(FLOOR, 60), kind: 'logs', count: 5, spacing: 1.7, radius: 0.2, width: 6, name: 'Driftwood', tip: 'The river brought it. Cross it square.' },
+  { ...on(FLOOR, 60), kind: 'logs', count: 4, spacing: 3.5, radius: 0.15, width: 6, name: 'Driftwood', tip: 'The river brought it. Cross it square.' },
   { ...on(ROUND, 66), kind: 'lean', length: 17, width: 5, lean: -0.19, name: 'Leaning Ledge', tip: 'It tips toward the drop. Stay close to the tower.' },
-  { x: PLANKS.x, z: PLANKS.z, turn: Math.PI / 2, kind: 'bridge', deck: 'planks', length: 2 * PLANKS.half - 2, width: 3.2, sag: 1.5, name: 'The Long Planks', tip: 'You drove under this. Now over it, gently.' },
+  { x: PLANKS.x, z: PLANKS.z, turn: Math.PI / 2, kind: 'bridge', deck: 'planks', length: 2 * PLANKS.half - 2, width: 3.2, sag: 1.5, rail: 'own', name: 'The Long Planks', tip: 'You drove under this. Now over it, gently.' },
   { ...on(HIGH, 62), kind: 'mud', length: 19, width: 9, depth: 0.56, name: 'The Hourglass', tip: 'Deep, dry and patient. The winch is quicker than the shovel.' },
   { ...split, kind: 'gully', length: 6.4, width: 22, depth: 2.4 },
-  { ...split, kind: 'bridge', deck: 'beams', length: 8, width: 2.6, name: 'The Split', tip: 'Two beams. Line up before you roll.' },
+  { ...split, kind: 'bridge', deck: 'beams', length: 8, width: 2.8, name: 'The Split', tip: 'Two beams. Line up before you roll.' },
   { ...on(CLIMB, 121), kind: 'rocks', length: 17, width: 8, size: 0.36, count: 38, name: 'Marble Yard', tip: 'Lock the diffs and crawl.' },
   { ...notch, kind: 'gully', length: 5.2, width: 24, depth: 1.8 },
   { ...notch, kind: 'bridge', deck: 'logs', length: 7, width: 3.2, name: 'Broken Ledge', tip: 'Someone patched it with palm trunks.' },
@@ -45,9 +45,10 @@ const desert: MapDef = {
     fieldA: 0xf2c198, fieldB: 0xf0b88b, fieldC: 0x949c4c, dirt: 0xdb9d7c, shore: 0xecc6a0, rock: 0xd9937a, rockWarm: 0xe4a489, peak: 0xf0b090,
     track: 0xd0a592, waterShallow: 0x62d9df, waterDeep: 0x2f9fd2,
   },
+  worn: 0xf4cfa6, pool: 0x5cc6c8,
   sun: [-0.7, 0.66, 0.4], sunIntensity: 3.3, ambientIntensity: 2.3, sunLean: 0.12,
   times: {
-    dusk: { sun: [-0.86, 0.15, -0.3], ambientIntensity: 2.0, palette: { sun: 0xffa070, ambientSky: 0xc07ab8, ambientGround: 0xb0506a, skyZenith: 0xd8588e, skyMid: 0xf56f86, skyHorizon: 0xffa588, cloud: 0xff9a90, fogNear: 0xd9606f, fogFar: 0xf47c80, fogSun: 0xffb070 } },
+    dusk: { sun: [-0.86, 0.15, -0.3], ambientIntensity: 2.5, palette: { sun: 0xffa866, ambientSky: 0x7f84dc, ambientGround: 0x8a5a9a, skyZenith: 0x8a6cc4, skyMid: 0xe8829a, skyHorizon: 0xffb68c, cloud: 0xffa294, fogNear: 0x9a6aa8, fogFar: 0xf0a090, fogSun: 0xffb87c } },
     night: { palette: { sun: 0x8a86ff, ambientSky: 0x5a48c8, ambientGround: 0x4c2468, skyZenith: 0x24164a, skyMid: 0x48286e, skyHorizon: 0x7a4486, cloud: 0x4a3278, fogNear: 0x3a2258, fogFar: 0x5c3676, fogSun: 0x7a5aa8 } },
   },
   fog: { distance: 660, fade: 420, near: 180, far: 2200 }, clouds: 0.12,
@@ -85,7 +86,9 @@ const desert: MapDef = {
     const rock = Math.max(b * smooth(-0.55, -0.2, n + 0.9 * (1 - at.flat) + (CLIMB.near(x, z) < 40 || ROUND.near(x, z) < 9 ? 1 : 0)), smooth(0.80, 0.68, at.flat) * (s.off > 20 ? 0 : 1));
     const oasis = smooth(46, 14, out + 26 * noise(x / 30, z / 30 + 4)) * smooth(0.7, 2.5, out) * (1 - rock) * smooth(-0.12, 0.2, noise(x / 13 + 8, z / 13) + 0.55 * smooth(22, 5, out)) * (slot ? 0 : 1);
     const tufts = 0.5 * smooth(0.30, 0.52, noise(x / 19 - 6, z / 19)) * (1 - rock) * (floor ? 0 : 1);
-    return { grass: Math.max(oasis, tufts), hue: Math.max(oasis * 1.05, 0.16 + 0.3 * fbm(x / 80, z / 80 + 7, 2)), dirt: slot || (FLOOR.near(x, z) < 3 && FLOOR.t > 0.05) ? 0.8 : 0, rock };
+    // over bare rock the way shows as a ragged band of blown sand
+    const line = Math.min(CLIMB.near(x, z), LEDGE.near(x, z), ROUND.near(x, z), SPUR.near(x, z) + 0.5), worn = line < 4 ? 0.9 * smooth(2.3, 1.5, line + 0.8 * noise(x / 2.8, z / 2.8)) * smooth(-0.7, -0.3, noise(x / 8, z / 8 + 5)) : 0;
+    return { grass: Math.max(oasis, tufts), hue: Math.max(oasis * 1.05, 0.16 + 0.3 * fbm(x / 80, z / 80 + 7, 2)), dirt: slot || (FLOOR.near(x, z) < 3 && FLOOR.t > 0.05) ? 0.8 : worn, rock };
   },
   soft: (x, z, at) => smooth(0.6, 0.8, at.flat) * (at.height < 1 ? 0.07 : SLOT.near(x, z) < 12 || FLOOR.near(x, z) < 8 || HIGH.near(x, z) < 6 ? 0.05 : at.trail < 2 ? 0.09 : 0.13),
   field: 'sand', deep: 'sand',

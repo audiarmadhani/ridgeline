@@ -4,7 +4,7 @@ import { daylight, sunDirection } from '../../look/lights';
 import { palette } from '../../look/palette';
 import { groundHeight, noiseTex } from '../../world/ground';
 import { flatness, HALF, heightAt } from '../../world/height';
-import { lerp } from '../../world/noise';
+import { lerp, smooth } from '../../world/noise';
 
 type N = any;
 const tex = (at: N): N => texture(noiseTex, at) as N;
@@ -13,9 +13,10 @@ const above = () => { const p = positionWorld as N, out = smoothstep(HALF - 40, 
 
 /**
  * Running water laid over the land along a line of points: a waterfall where it is steep, a stream where it is not.
- * It lies `lift` metres off the slope, so the bumps of a cliff do not poke through.
+ * Down a cliff it lies `lift` metres off the slope, so bumps do not poke through. On gentle ground it is level from bank to bank and
+ * wider than the water should be: the land cuts its edge, and it fades out where it gets shallow.
  */
-export function createRibbon(points: [number, number][], width: (t: number) => number, lift: number, speed: number, { level = -1e6, muddy = 0 } = {}) {
+export function createRibbon(points: [number, number][], width: (t: number) => number, lift: number, speed: number, { level = 0.03, muddy = 0 } = {}) {
   const rows: [number, number][] = [];
   for (let i = 0; i < points.length - 1; i++) {
     const [ax, az] = points[i], [bx, bz] = points[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.7);
@@ -24,17 +25,21 @@ export function createRibbon(points: [number, number][], width: (t: number) => n
   rows.push(points[points.length - 1]);
   // round off the corners
   for (let pass = 0; pass < 8; pass++) for (let i = 1; i < rows.length - 1; i++) rows[i] = [(rows[i - 1][0] + 2 * rows[i][0] + rows[i + 1][0]) / 4, (rows[i - 1][1] + 2 * rows[i][1] + rows[i + 1][1]) / 4];
+  // the surface only ever falls, so water stands behind whatever crosses its bed, like the way at its ford
+  const bed = rows.map(([x, z]) => heightAt(x, z)), top = bed.map((y) => Math.max(level, y + 0.1));
+  for (let i = rows.length - 2; i >= 0; i--) top[i] = Math.max(top[i], Math.min(top[i + 1], bed[i] + 0.45));
   const COLS = 8, pos: number[] = [], uvs: number[] = [], steep: number[] = [], idx: number[] = [];
   let along = 0;
   rows.forEach(([x, z], i) => {
-    const a = rows[Math.max(0, i - 1)], b = rows[Math.min(rows.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, w = width(i / (rows.length - 1));
+    const a = rows[Math.max(0, i - 1)], b = rows[Math.min(rows.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+    const p = Math.max(0, i - 3), q = Math.min(rows.length - 1, i + 3), grade = Math.abs(bed[p] - bed[q]) / (Math.hypot(rows[q][0] - rows[p][0], rows[q][1] - rows[p][1]) || 1), fall = smooth(0.2, 0.5, grade), w = width(i / (rows.length - 1)) * lerp(2, 1, fall);
     if (i) along += Math.hypot(x - rows[i - 1][0], heightAt(x, z) - heightAt(rows[i - 1][0], rows[i - 1][1]), z - rows[i - 1][1]);
     for (let c = 0; c <= COLS; c++) {
       const s = (c / COLS - 0.5) * w, px = x - dz * s, pz = z + dx * s, e = 1.2;
       const nx = heightAt(px - e, pz) - heightAt(px + e, pz), nz = heightAt(px, pz - e) - heightAt(px, pz + e), nl = Math.hypot(nx, 2 * e, nz), f = flatness(px, pz, 1.5);
-      const off = lift * lerp(1, 0.35, f);
-      pos.push(px + (nx / nl) * off, Math.max(level, heightAt(px, pz)) + ((2 * e) / nl) * off, pz + (nz / nl) * off);
-      uvs.push(s, along); steep.push(1 - f);
+      const off = lift * lerp(1, 0.35, f) * fall;
+      pos.push(px + (nx / nl) * off, lerp(top[i], Math.max(level, heightAt(px, pz)) + ((2 * e) / nl) * off, fall), pz + (nz / nl) * off);
+      uvs.push(s, along); steep.push((1 - f) * fall);
       if (i && c) { const k = i * (COLS + 1) + c; idx.push(k, k - 1, k - COLS - 2, k, k - COLS - 2, k - COLS - 1); }
     }
   });
@@ -78,14 +83,19 @@ function flowing(g: BufferGeometry, total: number, speed: number, muddy: number)
   m.colorNode = Fn(() => {
     const p = uv() as N, fall = smoothstep(0.12, 0.45, attribute('steep', 'float') as N) as N, across = (attribute('across', 'float') as N).abs() as N;
     const run = time.mul(speed) as N;
-    // long falling threads, broken by broad pulses
-    const thread = tex(vec2(p.x.div(5.5), p.y.sub(run.mul(1.7)).div(110))).a.mul(0.55).add(tex(vec2(p.x.div(2.6).add(0.4), p.y.sub(run.mul(2.2)).div(76))).b.mul(0.45)) as N;
+    // long falling threads, broken by broad pulses; short ripples where it only runs
+    const ripple = tex(vec2(p.x.div(4.7), p.y.sub(run.mul(0.5)).div(17))).b as N;
+    const thread = mix(ripple, tex(vec2(p.x.div(5.5), p.y.sub(run.mul(1.7)).div(110))).a.mul(0.55).add(tex(vec2(p.x.div(2.6).add(0.4), p.y.sub(run.mul(2.2)).div(76))).b.mul(0.45)), fall) as N;
     const pulse = tex(vec2(p.x.div(26), p.y.sub(run).div(31))).g as N;
     const white = smoothstep(0.44, 0.60, thread.add(pulse.sub(0.5).mul(0.35)).add(fall.mul(0.05))) as N;
-    const calm = mix(mix(palette.waterShallow, palette.waterDeep, 0.25), palette.dirt.mul(0.75), muddy) as N;
-    const c = mix(calm, mix(vec3(0.94, 1, 0.98), palette.shore.mul(1.15), muddy * 0.7), white.mul(mix(0.45, 0.92, fall))).mul(daylight.mul(0.85).add(0.15)) as N;
+    const calm = mix(mix(palette.waterShallow, palette.waterDeep, 0.55), palette.dirt.mul(0.75), muddy) as N;
+    const c = mix(calm, mix(vec3(0.94, 1, 0.98), palette.shore.mul(1.15), muddy * 0.7), white.mul(mix(0.12, 0.92, fall))).mul(daylight.mul(0.85).add(0.15)) as N;
     const edge = smoothstep(1.0, 0.7, across.add(thread.sub(0.5).mul(1.1)).add(pulse.sub(0.5).mul(0.5))) as N;
-    return vec4(c, edge.mul(mix(0.62, 0.94, white)).mul(smoothstep(0, Math.min(3, total * 0.1), p.y)).mul(smoothstep(total, total - Math.min(9, total * 0.15), p.y)));
+    // a stream ends where it gets shallow, with a thin broken line of foam, and gives way to the river
+    const deep = above() as N, shore = smoothstep(0.0, 0.1, deep.add(ripple.sub(0.5).mul(0.07))).mul(smoothstep(1.0, 0.75, across)) as N, body = mix(0.42, 0.82, smoothstep(0.02, 0.3, deep)) as N;
+    const calmer = shore.mul(body).mul(smoothstep(-0.5, -0.05, (positionWorld as N).y.sub(deep))) as N;
+    const foam = smoothstep(0.045, 0.0, deep.add(ripple.sub(0.5).mul(0.07)).sub(0.05).abs()).mul(smoothstep(0.42, 0.6, pulse.add(thread).mul(0.5))).mul(fall.oneMinus()).mul(0.6) as N;
+    return vec4(mix(c, vec3(0.94, 1, 0.98).mul(daylight.mul(0.85).add(0.15)), foam), edge.mul(mix(calmer.max(foam.mul(shore)), mix(0.62, 0.94, white), fall)).mul(smoothstep(0, Math.min(3, total * 0.1), p.y)).mul(smoothstep(total, total - Math.min(9, total * 0.15), p.y)));
   })();
   const mesh = new Mesh(g, m);
   mesh.frustumCulled = false; mesh.renderOrder = 3;
@@ -186,7 +196,7 @@ export function createVines(points: [number, number, number, number][], rnd: () 
   return mesh;
 }
 
-/** Light falling through a gap in the canopy: soft slanted beams along the sun, from `y` upward. One draw. */
+/** Light falling through a gap in the canopy: soft slanted beams along the sun, from `y` upward, fainter under a low sun but never lying flat. One draw. */
 export function createShafts(shafts: { x: number; y: number; z: number; length: number; width: number; a: number }[]) {
   const g = new InstancedBufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3));
@@ -196,7 +206,7 @@ export function createShafts(shafts: { x: number; y: number; z: number; length: 
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: AdditiveBlending });
   const v = varying(vec4(0) as any, 'sCorner') as N, seed = varying(float(0) as any, 'sSeed') as N, sun = uniform(sunDirection) as N;
   m.positionNode = Fn(() => {
-    const c = attribute('position', 'vec3') as N, line = normalize(sun.mul(vec3(0.6, 1, 0.6))) as N, p = at.xyz.add(line.mul(c.y.mul(size.y))).toVar() as N;
+    const c = attribute('position', 'vec3') as N, flat = sun.xz.mul(0.6) as N, line = normalize(vec3(flat.x, sun.y.max(flat.length().mul(1.2)), flat.y)) as N, p = at.xyz.add(line.mul(c.y.mul(size.y))).toVar() as N;
     const to = p.sub(cameraPosition) as N;
     v.assign(vec4(c.x, c.y, at.w, to.length())); seed.assign(size.z);
     return p.add(normalize(cross(line, to)).mul(c.x.mul(size.x).mul(c.y.mul(-0.35).add(1.15))));
@@ -205,7 +215,7 @@ export function createShafts(shafts: { x: number; y: number; z: number; length: 
     const n = tex(vec2(v.x.mul(0.33).add(seed.mul(9.7)).add(time.mul(0.004)), seed)) as N; // streaks inside each beam, drifting
     const soft = smoothstep(0.5, 0.05, v.x.abs()).mul(smoothstep(0, 0.12, v.y)).mul(smoothstep(1, 0.45, v.y)) as N;
     const near = smoothstep(5, 18, v.w).mul(smoothstep(170, 70, v.w)) as N;
-    return vec4(palette.sun.mul(daylight), soft.mul(near).mul(v.z).mul(smoothstep(0.25, 0.7, n.b).mul(0.75).add(0.25)));
+    return vec4(palette.sun.mul(daylight).mul(smoothstep(0.1, 0.6, sun.y).mul(0.55).add(0.45)), soft.mul(near).mul(v.z).mul(smoothstep(0.25, 0.7, n.b).mul(0.75).add(0.25)));
   })();
   const mesh = new Mesh(g, m);
   mesh.frustumCulled = false; mesh.renderOrder = 6;

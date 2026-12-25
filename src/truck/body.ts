@@ -54,7 +54,7 @@ export function buildBody(kit: Kit, { paint, roof }: Paint) {
 
   // Flared arches run deep into the body and double as wheel tubs.
   for (const c of [-AXLE, AXLE]) {
-    const inner = arch(c, -0.006, 0.535), outer = arch(c, 0.055, 0.535);
+    const inner = arch(c, -0.006, 0.535), outer = arch(c, 0.055, 0.535, 0.09, 1);
     const flare = onSide(panel([...outer, ...inner.slice().reverse()], { depth: 0.45, bevel: 0.014, segments: 2, back: true }), 0.487);
     kit.both(taper(flare), trim);
   }
@@ -226,7 +226,7 @@ function buildInterior(kit: Kit) {
   kit.add(box(1.5, 0.2, 0.3, 0.05).move(0, 1.2, -0.62), dash);
   kit.add(box(0.36, 0.09, 0.16, 0.03).move(-0.38, 1.33, -0.6), dash);
   const ring: P3[] = circle(0.18, 20).map(([a, b]) => [a, b, 0]);
-  const wheel = tube(ring, 0.014, 6, [0, 0, 1], true).add(box(0.34, 0.035, 0.02, 0.008), box(0.035, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.045, 0.03, 10));
+  const wheel = tube(ring, 0.014, 6, [0, 0, 1], true).add(box(0.34, 0.035, 0.02, 0.008), box(0.035, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.045, 0.03, 10), rod(0.022, 0.24, 6).move(0, 0, -0.24));
   kit.add(wheel.rotX(-0.45).move(-0.38, 1.4, -0.36), { color: 0x16141a });
   // Things in the boot.
   kit.add(box(0.5, 0.36, 0.42, 0.03).move(-0.4, 1.26, 1.8), { color: hex.paintRed });

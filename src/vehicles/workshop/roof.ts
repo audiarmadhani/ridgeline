@@ -46,7 +46,7 @@ export function load(kit: Kit, m: Mounts) {
 
 /** A folded roof tent under its travel cover, with the ladder strapped on top. */
 export function tent(kit: Kit, m: Mounts) {
-  const { roof: { y, front, rear, half } } = m, w = Math.min(0.66, half - 0.04), len = Math.min(1.4, rear - front - 0.12), z0 = front + (rear - front - len) * 0.55, z1 = z0 + len;
+  const { roof: { y, front, rear, half } } = m, w = Math.min(0.66, half - 0.04), z0 = front + Math.max(0.13, (rear - front - 1.4) * 0.55), len = Math.min(1.4, rear - 0.03 - z0), z1 = z0 + len; // the front is left free for lamps
   for (const k of [0.2, 0.8]) { const z = z0 + len * k; kit.add(box(2 * half - 0.02, 0.028, 0.06, 0.008).move(0, y + 0.075, z), black); kit.both(box(0.05, 0.09, 0.08, 0.012).move(half - 0.05, y + 0.035, z), black); }
   const outline = (o: number) => rect(-w - o, z0 - o, w + o, z1 + o, 0.07);
   kit.add(onTop(panel(outline(0.01), { depth: 0.05, bevel: 0.012, back: true }), y + 0.09), { color: 0x2f2d36 });

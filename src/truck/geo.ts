@@ -273,7 +273,8 @@ function weightedNormals(p: number[], crease: number): number[] {
   const plane: number[] = [];
   const planeId = new Map<string, number>();
   const planeArea: number[] = [];
-  const at = new Map<string, number[]>();
+  // triangles round each corner; corners at the same spot share one list
+  const at: number[][] = [], spots = new Map<string, number>(), spot = new Int32Array(count * 3);
   const key = (i: number) => `${Math.round(p[i] * 1e4)},${Math.round(p[i + 1] * 1e4)},${Math.round(p[i + 2] * 1e4)}`;
   for (let t = 0; t < count; t++) {
     const i = t * 9;
@@ -282,7 +283,7 @@ function weightedNormals(p: number[], crease: number): number[] {
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz);
     if (l > 0) { nx /= l; ny /= l; nz /= l; }
-    face.set([nx, ny, nz], t * 3);
+    face[t * 3] = nx; face[t * 3 + 1] = ny; face[t * 3 + 2] = nz;
     const d = nx * p[i] + ny * p[i + 1] + nz * p[i + 2];
     const k = `${Math.round(nx * 200)},${Math.round(ny * 200)},${Math.round(nz * 200)},${Math.round(d * 500)}`;
     let id = planeId.get(k);
@@ -291,8 +292,9 @@ function weightedNormals(p: number[], crease: number): number[] {
     plane.push(id);
     for (let c = 0; c < 3; c++) {
       const q = key(i + c * 3);
-      const list = at.get(q);
-      if (list) list.push(t); else at.set(q, [t]);
+      let s = spots.get(q);
+      if (s === undefined) { s = at.push([]) - 1; spots.set(q, s); }
+      spot[t * 3 + c] = s; at[s].push(t);
     }
   }
   const out: number[] = [];
@@ -300,12 +302,12 @@ function weightedNormals(p: number[], crease: number): number[] {
     const fx = face[t * 3], fy = face[t * 3 + 1], fz = face[t * 3 + 2];
     for (let c = 0; c < 3; c++) {
       let x = 0, y = 0, z = 0;
-      const seen = new Set<number>();
-      for (const o of at.get(key(t * 9 + c * 3))!) {
-        if (seen.has(plane[o])) continue;
+      const seen: number[] = [];
+      for (const o of at[spot[t * 3 + c]]) {
+        if (seen.includes(plane[o])) continue;
         const ox = face[o * 3], oy = face[o * 3 + 1], oz = face[o * 3 + 2];
         if (ox * fx + oy * fy + oz * fz < limit) continue;
-        seen.add(plane[o]);
+        seen.push(plane[o]);
         const w = planeArea[plane[o]];
         x += ox * w; y += oy * w; z += oz * w;
       }
@@ -328,9 +330,9 @@ export class Kit {
     // Zero-area triangles would only add noise to the normals.
     const clean: number[] = [];
     for (let i = 0; i < s.p.length; i += 9) {
-      const q = s.p.slice(i, i + 9);
-      const u = new Vector3(q[3] - q[0], q[4] - q[1], q[5] - q[2]), v = new Vector3(q[6] - q[0], q[7] - q[1], q[8] - q[2]);
-      if (u.cross(v).lengthSq() > 1e-16) for (const n of q) clean.push(n);
+      const q = s.p, ux = q[i + 3] - q[i], uy = q[i + 4] - q[i + 1], uz = q[i + 5] - q[i + 2], vx = q[i + 6] - q[i], vy = q[i + 7] - q[i + 1], vz = q[i + 8] - q[i + 2];
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+      if (x * x + y * y + z * z > 1e-16) for (let k = i; k < i + 9; k++) clean.push(q[k]);
     }
     for (const n of weightedNormals(clean, crease)) this.nor.push(n);
     for (const n of clean) this.pos.push(n);

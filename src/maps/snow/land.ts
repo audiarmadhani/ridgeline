@@ -67,6 +67,8 @@ function cracks(x: number, z: number, up: number) {
 const frame = (tag: string) => { const p = trackPoint(mark(tag)), s = Math.sin(p.turn), c = Math.cos(p.turn); return { ...p, at: (x: number, z: number) => ({ a: -(x - p.x) * s - (z - p.z) * c, b: (x - p.x) * c - (z - p.z) * s }) }; };
 /** Open water between two pressure ridges of snow and ice, crossed on planks. */
 export const LEAD = { ...frame('lead'), gap: 5.2, reach: 36 };
+/** Folds of pressed-up ice right across the track on the far side of the island. */
+export const RIDGE = (() => { const s = mark('camppool') + 63, p = trackPoint(s); return { ...p, s, sin: Math.sin(p.turn), cos: Math.cos(p.turn), folds: [-6.5, 0, 6.5], reach: 15 }; })();
 /** The crevasse. Its floor climbs out to both sides, so whoever falls in can drive out. */
 export const CREVASSE = { ...frame('crevasse'), depth: 8 };
 /** A blind arm of the gorge that ends in a round chamber of ice. */
@@ -192,6 +194,13 @@ export function land(x: number, z: number) {
     const { a, b } = LEAD.at(x, z), n = noise(b / 5, a > 0 ? 2.2 : 7.4), w = Math.abs(a) + 0.7 * n * smooth(3, 8, Math.abs(b));
     const m = smooth(5.0, 5.9, w) * smooth(20, 8, w) * smooth(LEAD.reach + 6, LEAD.reach - 8, Math.abs(b));
     if (m > 0) h = lerp(h, Math.max(h, 1.1 + 0.5 * n * smooth(4, 9, Math.abs(b))), m);
+  }
+  if (Math.abs(x - RIDGE.x) < 24 && Math.abs(z - RIDGE.z) < 24) {
+    const dx = x - RIDGE.x, dz = z - RIDGE.z, a = -dx * RIDGE.sin - dz * RIDGE.cos, b = dx * RIDGE.cos - dz * RIDGE.sin, side = smooth(RIDGE.reach, RIDGE.reach - 6, Math.abs(b));
+    for (const f of RIDGE.folds) {
+      const u = Math.abs(a - f - 0.9 * noise(b / 5, f + 0.7) - 0.05 * b);
+      if (u < 2 && side > 0) h = Math.max(h, (0.3 + 0.08 * noise(b / 2.6, f) + 0.6 * smooth(4.5, 9, Math.abs(b)) * (0.6 + 0.6 * noise(b / 4, f + 3))) * side * Math.cos((u * Math.PI) / 4) ** 2 - 0.05);
+    }
   }
   for (const o of MELTS) {
     if (Math.abs(x - o.x) > o.rx * 2 || Math.abs(z - o.z) > o.rz * 2) continue;

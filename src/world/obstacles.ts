@@ -61,7 +61,7 @@ const BLEND = 5;
 export function shape(all: Placed[], heightAt: Height, grid: Float32Array, dug: Dug, deepIsMud: boolean, each: (x: number, z: number, r: number, visit: (x: number, z: number, k: number) => void) => void) {
   for (const o of all) {
     const { a, b } = o, reach = Math.hypot(a, b) + BLEND + 1;
-    const at = (u: number, v: number) => { const p = world(o, u, v); return heightAt(p.x, p.z); };
+    const at = (u: number, v = 0) => { const p = world(o, u, v); return heightAt(p.x, p.z); };
     const visit = (f: (u: number, v: number, k: number, out: number) => void) => each(o.x, o.z, reach, (x, z, k) => {
       const { u, v } = local(o, x, z);
       f(u, v, k, Math.hypot(Math.max(0, Math.abs(u) - a), Math.max(0, Math.abs(v) - b)));
@@ -84,11 +84,13 @@ export function shape(all: Placed[], heightAt: Height, grid: Float32Array, dug: 
       // steep across, and running out gently to both sides
       const cut = (1 - smooth(0.42, 1, Math.abs(u) / a)) * (1 - smooth(0.35, 1, Math.abs(v) / b));
       grid[k] -= o.depth * cut;
-      dug.bare[k] = Math.max(dug.bare[k], smooth(0.02, 0.2, cut));
+      dug.bare[k] = Math.max(dug.bare[k], smooth(0.02, 0.2, cut) * smooth(0.6, 0.25, cut) * smooth(4.5, 2.5, Math.abs(v))); // worn where wheels come to its lips, not down its walls
     });
     else if (o.kind === 'waves') visit((u, v, k) => {
       const hold = smooth(a + 1, a - 1.5, Math.abs(u)) * smooth(b + 1.5, b - 0.5, Math.abs(v));
-      grid[k] += o.height * 0.7 * Math.sin((2 * Math.PI * (u + a)) / o.wave) * Math.max(-1, Math.min(1, v / 1.1)) * hold;
+      const wave = Math.sin((2 * Math.PI * (u + a)) / o.wave) * Math.max(-1, Math.min(1, v / 1.1)) * hold;
+      grid[k] += o.height * 0.7 * wave;
+      if (deepIsMud) dug.wet[k] = Math.max(dug.wet[k], 0.74 * smooth(0.1, 0.6, -wave) * smooth(b + 0.3, b - 0.6, Math.abs(v))); // rain stands in the holes, which shows where they are
       dug.bare[k] = Math.max(dug.bare[k], hold * 0.9);
     });
     else if (o.kind === 'lean') visit((u, v, k) => {
@@ -96,7 +98,11 @@ export function shape(all: Placed[], heightAt: Height, grid: Float32Array, dug: 
       grid[k] -= o.lean * Math.max(-b, Math.min(b, v)) * hold;
     });
     else if (o.kind === 'steps' || o.kind === 'logs' || o.kind === 'rocks') visit((_u, _v, k, out) => { dug.bare[k] = Math.max(dug.bare[k], (o.kind === 'rocks' ? 0.8 : 1) * (1 - smooth(0, 1.2, out))); });
-    else if (o.kind === 'bridge') visit((_u, _v, k, out) => { dug.bare[k] = Math.max(dug.bare[k], 1 - smooth(0.2, 1.2, out)); });
+    else if (o.kind === 'bridge') {
+      // bare only where wheels come off the deck, and where it lies so low that grass would grow through it
+      const f = bridgeForm(o, at);
+      visit((u, _v, k, out) => { dug.bare[k] = Math.max(dug.bare[k], (1 - smooth(0.2, 1.2, out)) * (1 - smooth(0.6, 1.2, f.line(Math.max(-f.end, Math.min(f.end, u))) - grid[k]))); });
+    }
   }
 }
 
@@ -142,7 +148,7 @@ export function bridgeForm(o: Placed & { kind: 'bridge' }, at: (u: number, v?: n
   };
 }
 /** Two tracks to line up with: their middle and half width. */
-export const BEAM = { at: 0.8, half: 0.47 };
+export const BEAM = { at: 0.8, half: 0.6 };
 function bridgeDeck(o: Placed & { kind: 'bridge' }, at: (u: number, v?: number) => number): Deck {
   const f = bridgeForm(o, at);
   return {
@@ -160,13 +166,13 @@ export { LOG_PITCH };
 
 export interface Stake { x: number; z: number; /** Turns the ring toward the obstacle. */ turn: number; of: number }
 /** Winch posts: one past each end of a hollow, on opposite sides of the way, wherever the ground is most level with it. */
-export function stakesOf(all: Placed[], heightAt: Height, line: Point[]): Stake[] {
+export function stakesOf(all: Placed[], heightAt: Height, line: Point[], route: Point[]): Stake[] {
   const out: Stake[] = [];
   /** Metres from the middle of the way. */
   const aside = (x: number, z: number) => {
     let best = 1e6;
-    for (let i = 1; i < line.length; i++) {
-      const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
+    for (const way of [line, route]) for (let i = 1; i < way.length; i++) {
+      const [ax, az] = way[i - 1], dx = way[i][0] - ax, dz = way[i][1] - az, t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
       best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
     }
     return best;

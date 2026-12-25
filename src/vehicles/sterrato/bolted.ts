@@ -24,6 +24,7 @@ export function bumperFront(kit: Kit) {
   for (const x of [-0.28, -0.14, 0, 0.14, 0.28]) kit.add(onSide(panel([[-2.09, 0.288], [-2.08, 0.274], [-1.94, 0.256], [-1.94, 0.268]], { depth: 0.02, back: true }), x - 0.01), col.steel);
   // Fairlead and hook in the mouth.
   const z = NOSE - 0.012;
+  kit.both(block(0.022, 0.05, 0.15, 0.1, 0.466, z + 0.08, 0.004), col.steel);
   kit.add(onFront(panel(rect(-0.13, 0.42, 0.13, 0.51, 0.018), { holes: [rect(-0.085, 0.45, 0.085, 0.482, 0.014)], depth: 0.024, bevel: 0.006, back: true }), z), { color: col.chrome.color, gloss: 0.5 });
   kit.add(onFront(panel(rect(-0.1, 0.44, 0.1, 0.492), { depth: 0.03 }), z + 0.028), col.void);
   kit.add(tube(bend([[0, 0.466, z], [0, 0.462, z - 0.045], [0, 0.425, z - 0.05], [0.024, 0.4, z - 0.05], [0.018, 0.37, z - 0.05], [-0.014, 0.362, z - 0.05], [-0.036, 0.385, z - 0.05]], 0.018, 2), 0.011, 6, [1, 0, 0]), { ...col.orange, crease: 65 });
@@ -59,16 +60,20 @@ export function bumperRear(kit: Kit) {
 /** Deck height of the car's own rack, and its size. */
 const DECK = 1.342, X = 0.53, Z0 = -0.02, Z1 = 0.95;
 
+/** Rack and load start this much further back behind lamps on the roof. */
+const behind = (fitted: Setup) => (['roof', 'bar', 'all'].includes(fitted.lamps) ? 0.045 : 0);
+
 /** Slim rack clamped to the roof rails, with a spare wheel lying on it. */
-export function roof(kit: Kit, pinstripe: number) {
-  const loop: P3[] = poly([[-X, Z0, 0.12], [X, Z0, 0.12], [X, Z1, 0.12], [-X, Z1, 0.12]], 5).map(([a, b]) => [a, DECK, b]);
+export function roof(kit: Kit, pinstripe: number, fitted: Setup) {
+  const d = behind(fitted), z0 = Z0 + d;
+  const loop: P3[] = poly([[-X, z0, 0.12], [X, z0, 0.12], [X, Z1, 0.12], [-X, Z1, 0.12]], 5).map(([a, b]) => [a, DECK, b]);
   kit.add(tube(loop, 0.017, 8, [0, 1, 0], true), { ...col.plastic, crease: 60 });
   for (const z of [0.17, 0.76]) {
     kit.add(block(2 * X, 0.02, 0.055, 0, DECK - 0.016, z, 0.006), col.plastic);
     kit.both(onFront(panel([[0.515, 1.225], [0.582, 1.225], [0.578, 1.29], [0.555, DECK + 0.004], [0.5, DECK + 0.004]], { depth: 0.06, bevel: 0.007, back: true }), z + 0.03), col.black);
   }
-  for (const x of [-0.36, -0.18, 0, 0.18, 0.36]) kit.add(block(0.045, 0.014, Z1 - Z0, x, DECK - 0.002, (Z0 + Z1) / 2, 0.004), col.plastic);
-  const cz = 0.555, cy = DECK + 0.137;
+  for (const x of [-0.36, -0.18, 0, 0.18, 0.36]) kit.add(block(0.045, 0.014, Z1 - z0, x, DECK - 0.002, (z0 + Z1) / 2, 0.004), col.plastic);
+  const cz = 0.555 + d, cy = DECK + 0.137;
   const flat = { add(s: Soup, style: Parameters<Kit['add']>[1]) { kit.add(s.rotZ(Math.PI / 2).rotY(0.3).move(0, cy, cz), style); return this; } } as unknown as Kit;
   buildWheel(flat, pinstripe);
   // Two straps over the tyre, meeting at a buckle on the hub.
@@ -83,7 +88,7 @@ export function roof(kit: Kit, pinstripe: number) {
 export function gear(kit: Kit, fitted: Setup) {
   const own = fitted.roof === 'stock';
   if (own || fitted.roof === 'none') {
-    const r = 0.092, y = (own ? DECK + 0.004 : 1.252) + r * 0.92, z = own ? 0.095 : 0.3, half = 0.37;
+    const r = 0.092, y = (own ? DECK + 0.004 : 1.252) + r * 0.92, z = own ? 0.095 + behind(fitted) : 0.3, half = 0.37;
     const lay = (s: Soup) => onSide(s).map((a, b, c) => [a, Math.max(b, -r * 0.9) * 0.97, c * 1.05]).move(-0.02, y, z);
     kit.add(lay(lathe([[0, -half], [r * 0.72, -half], [r * 0.96, -half + 0.03], [r * 1.02, -0.18], [r, 0], [r * 1.02, 0.18], [r * 0.96, half - 0.03], [r * 0.72, half], [0, half]], 20)), { color: 0xb9a077, crease: 60 });
     for (const x of [-0.2, 0.2]) kit.add(lay(lathe([[r, -0.016], [r * 1.07, -0.014], [r * 1.07, 0.014], [r, 0.016]], 20).move(0, 0, x)), { color: 0x4a3a34 });

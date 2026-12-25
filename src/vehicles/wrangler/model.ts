@@ -12,8 +12,9 @@ import spec from './spec';
 const pillar = (y: number): P3 => [cabin(Math.min(y, EAVE)) + 0.045, y, screenZ(y) - 0.005];
 
 const mounts: Mounts = {
-  front: { z: NOSE - 0.02, y: 0.645, half: 0.82 },
+  front: { z: NOSE - 0.065, y: 0.645, half: 0.82 },
   rear: { z: TAIL, y: 0.615, half: 0.8 },
+  spots: [0.5, 0.745, -1.86],
   roof: { y: EAVE + 0.07, front: screenZ(EAVE) - 0.02, rear: 1.62, half: cabin(EAVE) + 0.004 },
   snorkel: [[0.69, 1.145, -1.05], [0.845, 1.145, -1.05], [0.85, 1.19, -0.76], pillar(1.35), pillar(1.6), pillar(1.95)],
   gutter: { x: cabin(EAVE) + 0.018, y: EAVE - 0.006, front: -0.36, rear: 1.56 },

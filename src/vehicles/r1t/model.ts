@@ -18,7 +18,7 @@ export default (paint: Paint = spec.paints[0]): Parts => {
     glass: () => panes, glassFrom: 1.33, glassTo: 1.78,
     springX: 0.4, springY: 0.565, // the rig's leaf springs all but vanish: flat strips in the subframe, with upright dampers beside them
     mounts: {
-      front: { z: NOSE - 0.01, y: 0.685, half: 0.9 }, rear: { z: TAIL + 0.02, y: 0.685, half: 0.9 },
+      front: { z: NOSE - 0.01, y: 0.685, half: 0.9 }, rear: { z: TAIL + 0.02, y: 0.685, half: 0.9 }, spots: [0.5, 0.79, -2.62],
       roof: { y: 1.872, front: -0.46, rear: 0.95, half: 0.6 },
       snorkel: [[0.94, 1.14, -1.42], [1.035, 1.14, -1.42], [1.03, 1.2, -1.22], pillar(1.38), pillar(1.6), pillar(1.96)],
       gutter: { x: side(EAVE, 0.3) + 0.012, y: EAVE + 0.004, front: -0.38, rear: 0.95 },

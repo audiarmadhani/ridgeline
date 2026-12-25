@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Euler, ExtrudeGeometry, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial,
   Quaternion, Shape, Vector3, type PerspectiveCamera, type Scene,
 } from 'three/webgpu';
-import { Fn, float, instanceIndex, mix, normalLocal, positionGeometry, positionLocal, sin, smoothstep, time, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { cameraFar, cameraNear, cameraPosition, dot, Fn, float, instanceIndex, mix, normalize, normalLocal, positionGeometry, positionLocal, positionView, positionWorld, sin, smoothstep, time, uniform, uv, vec3, vec4, viewZToPerspectiveDepth } from 'three/tsl';
 import type { Vehicle } from '../drive/vehicle';
 import type { Solid } from '../drive/solid';
 import { daylight } from '../look/lights';
@@ -10,7 +10,7 @@ import { map } from '../maps/current';
 import { iceAt, inObstacle, stakes, wadeAt } from '../world/height';
 
 type N = any;
-export interface Checkpoint { x: number; z: number; heading: number }
+export interface Checkpoint { x: number; z: number; heading: number; y?: number }
 
 const REACH = 9, STRAY = 65, GATE = 3.7, UP = new Vector3(0, 1, 0);
 const NEXT = 0xffb52e, DONE = 0x9be0a0, AHEAD = 0xf6ead6;
@@ -45,6 +45,7 @@ export const checkpoints: Checkpoint[] = [];
 export function createTrail(scene: Scene, solid: Solid, say: (text: string, seconds?: number) => void) {
   const top = (x: number, z: number) => Math.max(solid.height(x, z), wadeAt(x, z), iceAt(x, z));
   const flags: { x: number; y: number; z: number; turn: number; of: number }[] = [];
+  for (const c of checkpoints) c.y = top(c.x, c.z);
   checkpoints.slice(0, -1).forEach((c, of) => {
     const y = top(c.x, c.z), rx = Math.cos(c.heading), rz = -Math.sin(c.heading);
     for (const side of [-1, 1]) for (const d of [GATE, GATE - 0.7, GATE + 0.9]) {
@@ -92,7 +93,11 @@ export function createTrail(scene: Scene, solid: Solid, say: (text: string, seco
   const halo = new Mesh(ring, ringLook);
   const curtainShape = new CylinderGeometry(GATE - 0.55, GATE - 0.55, 1, 40, 1, true).translate(0, 0.5, 0);
   const curtainLook = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
-  curtainLook.colorNode = Fn(() => { const h = positionLocal.y as N; return vec4(lit.mul(dim).mul(1.1), h.oneMinus().pow(2.2).mul(show).mul(mix(0.10, 0.34, far))); })();
+  curtainLook.colorNode = Fn(() => {
+    // it thins out toward its sides, so it reads as a glow and not as a glass box; and it is quieter in the dark
+    const h = positionLocal.y as N, square = dot(normalize((positionLocal as N).xz), normalize((cameraPosition as N).xz.sub((positionWorld as N).xz))).abs() as N;
+    return vec4(lit.mul(dim).mul(1.1), h.oneMinus().pow(2.2).mul(show).mul(smoothstep(0.12, 0.85, square)).mul(mix(0.10, 0.30, far)).mul(daylight.mul(0.6).add(0.4)));
+  })();
   const curtain = new Mesh(curtainShape, curtainLook);
   halo.frustumCulled = curtain.frustumCulled = false; halo.renderOrder = 6; curtain.renderOrder = 7;
   scene.add(halo, curtain);
@@ -104,6 +109,7 @@ export function createTrail(scene: Scene, solid: Solid, say: (text: string, seco
   const astray = uniform(0), base = new Color(NEXT), off = new Color(0xf0603a);
   const tone = mix(vec3(base.r, base.g, base.b), vec3(off.r, off.g, off.b), astray) as N;
   arrowLook.colorNode = tone.mul(smoothstep(-0.2, 0.9, (normalLocal as N).y).mul(0.62).add(0.5)).mul(daylight.mul(0.25).add(0.75));
+  arrowLook.depthNode = viewZToPerspectiveDepth((positionView as N).z.mul(0.06), cameraNear, cameraFar); // as if it hung closer, so leaves do not cut it up
   const arrow = new Mesh(arrowShape, arrowLook);
   arrow.castShadow = false; arrow.frustumCulled = false; arrow.visible = false;
   scene.add(arrow);
@@ -133,13 +139,15 @@ export function createTrail(scene: Scene, solid: Solid, say: (text: string, seco
     get target(): Checkpoint { return checkpoints[Math.min(next, checkpoints.length - 1)]; },
     /** Where C puts the truck: the last checkpoint passed, or the start. */
     get last(): Checkpoint { return next ? checkpoints[next - 1] : map.start; },
+    /** Goes on from a saved trip, or from the start with 0. */
+    restore(n: number) { next = MathUtils.clamp(n, 0, checkpoints.length - 1); first = true; show.value = 0; aim(); },
     update(v: Vehicle, position: Vector3, camera: PerspectiveCamera, playing: boolean, arrived: boolean, dt: number) {
       clock += dt;
       const { x, z } = position;
       // any later checkpoint counts too: finding your own way is fine
-      if (!arrived) for (let i = next; i < checkpoints.length - 1; i++) if (Math.hypot(checkpoints[i].x - x, checkpoints[i].z - z) < REACH) {
+      if (!arrived) for (let i = next; i < checkpoints.length - 1; i++) if (Math.hypot(checkpoints[i].x - x, checkpoints[i].z - z) < REACH && Math.abs(checkpoints[i].y! - position.y) < 5) { // not the one on the bridge overhead
         next = i + 1; aim(); show.value = 0;
-        say(next === checkpoints.length - 1 ? 'Last checkpoint. The lookout is next' : `Checkpoint ${next} of ${checkpoints.length - 1}`, 2.5);
+        say(next === checkpoints.length - 1 ? 'Last checkpoint. The lookout is next' : `Checkpoint ${next} reached`, 2.5);
         break;
       }
       const c = checkpoints[next], d = Math.hypot(c.x - x, c.z - z), final = next === checkpoints.length - 1;
@@ -150,7 +158,7 @@ export function createTrail(scene: Scene, solid: Solid, say: (text: string, seco
       show.value = MathUtils.damp(show.value, wanted && !final ? 1 : 0, 2.5, dt); far.value = MathUtils.smoothstep(d, 14, 60);
       halo.visible = curtain.visible = show.value > 0.01;
       if (Math.hypot(camera.position.x - c.x, camera.position.z - c.z) < GATE + 0.6) curtain.visible = false; // from inside it would tint the whole picture
-      curtain.scale.y = MathUtils.lerp(3.2, 16, MathUtils.smoothstep(d, 20, 90));
+      curtain.scale.y = MathUtils.lerp(3, 9, MathUtils.smoothstep(d, 20, 90));
       // it swings round to the next one instead of jumping, and tips up or down with the climb
       const bearing = Math.atan2(x - c.x, z - c.z);
       if (first) { yaw = bearing; first = false; }

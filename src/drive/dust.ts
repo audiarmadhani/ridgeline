@@ -1,9 +1,9 @@
 import { Color, InstancedBufferAttribute, NormalBlending, Sprite, SpriteNodeMaterial, Vector3, type Scene } from 'three/webgpu';
-import { Fn, float, instancedDynamicBufferAttribute, smoothstep, texture, uv, vec4 } from 'three/tsl';
+import { Fn, cameraWorldMatrix, positionView, float, instancedDynamicBufferAttribute, smoothstep, texture, uv, vec4 } from 'three/tsl';
 import { map } from '../maps/current';
 import { daylight } from '../look/lights';
 import { palette } from '../look/palette';
-import { noiseTex } from '../world/ground';
+import { groundHeight, noiseTex } from '../world/ground';
 import type { Vehicle } from './vehicle';
 
 type N = any;
@@ -20,7 +20,9 @@ export function createDust(scene: Scene) {
     const c = uv().sub(0.5) as N, r = c.length() as N;
     const n = (texture(noiseTex, uv().mul(0.22).add(l.a.mul(7.3))) as N).b as N;
     const soft = smoothstep(0.5, 0.12, r.add(n.sub(0.5).mul(0.35))) as N;
-    return vec4(l.rgb.mul(daylight), soft.mul(l.a).mul(float(0.3)));
+    // thins out toward the ground, which would otherwise cut the puff off in a straight line
+    const w = (cameraWorldMatrix as N).mul(vec4(positionView, 1)).xyz as N, above = w.y.sub(groundHeight(w.xz)) as N;
+    return vec4(l.rgb.mul(daylight), soft.mul(l.a).mul(float(0.36)).mul(smoothstep(0, 0.45, above)));
   })();
   const sprite = new Sprite(m);
   sprite.count = MAX; sprite.frustumCulled = false; sprite.renderOrder = 5;

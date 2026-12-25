@@ -10,14 +10,13 @@ const perm = new Uint8Array(512);
 const GX = new Float32Array(256), GY = new Float32Array(256);
 for (let i = 0; i < 256; i++) { GX[i] = Math.cos((i / 256) * Math.PI * 2); GY[i] = Math.sin((i / 256) * Math.PI * 2); }
 
+/** `period` must be a power of two, up to 256. Maps are baked from millions of these at load, so it is written out flat. */
 export function noise(x: number, y: number, period = 256) {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const fx = x - xi, fy = y - yi;
-  const wrap = (v: number) => ((v % period) + period) % period;
-  const x0 = wrap(xi), x1 = wrap(xi + 1), y0 = wrap(yi), y1 = wrap(yi + 1);
+  const xi = Math.floor(x), yi = Math.floor(y), m = period - 1, y0 = yi & m, y1 = (yi + 1) & m, p0 = perm[xi & m], p1 = perm[(xi + 1) & m];
+  const fx = x - xi, fy = y - yi, ex = fx - 1, ey = fy - 1;
   const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
-  const g = (ix: number, iy: number, dx: number, dy: number) => { const h = perm[perm[ix] + iy]; return GX[h] * dx + GY[h] * dy; };
-  const a = g(x0, y0, fx, fy), b = g(x1, y0, fx - 1, fy), c = g(x0, y1, fx, fy - 1), d = g(x1, y1, fx - 1, fy - 1);
+  const ha = perm[p0 + y0], hb = perm[p1 + y0], hc = perm[p0 + y1], hd = perm[p1 + y1];
+  const a = GX[ha] * fx + GY[ha] * fy, b = GX[hb] * ex + GY[hb] * fy, c = GX[hc] * fx + GY[hc] * ey, d = GX[hd] * ex + GY[hd] * ey;
   return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 1.45;
 }
 

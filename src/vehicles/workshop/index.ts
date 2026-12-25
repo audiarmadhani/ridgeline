@@ -37,11 +37,11 @@ export function bolt(kit: Kit, parts: Parts, s: Setup) {
   const m = parts.mounts;
   ({ stock: parts.bumperFront, steel: (k: Kit) => frontSteel(k, m), tube: (k: Kit) => frontTube(k, m) })[s.front](kit);
   ({ stock: parts.bumperRear, steel: (k: Kit) => rearSteel(k, m), tube: (k: Kit) => rearTube(k, m) })[s.rear](kit);
-  if (s.roof === 'stock') parts.roof?.(kit);
+  if (s.roof === 'stock') parts.roof?.(kit, s);
   if (s.roof === 'rack' || s.roof === 'loaded') rack(kit, m);
   if (s.roof === 'loaded') load(kit, m);
   if (s.roof === 'tent') tent(kit, m);
-  if (s.lamps === 'spots' || s.lamps === 'all') spots(kit, m);
+  if (s.lamps === 'spots' || s.lamps === 'all') spots(kit, m, s.front === 'stock');
   if (s.lamps === 'roof') roofLamps(kit, m);
   if (s.lamps === 'bar' || s.lamps === 'all') bar(kit, m);
   if (s.snorkel) snorkel(kit, m);

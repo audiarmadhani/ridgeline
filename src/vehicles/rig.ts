@@ -2,6 +2,8 @@ import {
   BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, SpotLight, Vector3, type Material,
 } from 'three/webgpu';
 import { hex } from '../look/palette';
+import { daylight } from '../look/lights';
+import { map } from '../maps/current';
 import { buildAxle, buildLink, buildSpring } from '../truck/chassis';
 import { Kit } from '../truck/geo';
 import { createBodyMaterial, createGlassMaterial, createUniforms } from '../truck/material';
@@ -21,6 +23,8 @@ export interface Truck {
   /** Fits other parts, keeping the meshes and shaders. */
   refit(setup: Setup): void;
   setHeadlights(on: boolean): void;
+  /** Sets the beams to the light of the hour. Call every frame while they are on. */
+  shine(): void;
   setBrake(on: boolean): void;
   setMud(amount: number): void;
   /** Pose axles, springs, dampers and prop shafts. Call after moving the wheels or the body. */
@@ -42,11 +46,13 @@ function mirrored(g: BufferGeometry) {
   return m;
 }
 
+/** Half the angle of a headlight, and how far ahead it points at the ground: wide and soft, so the pool of light starts at the bumper and has no edge. */
+const WIDE = 0.72, AHEAD = 13;
 /** The two headlights. One pair is handed from vehicle to vehicle, because a new light would recompile every shader in the scene. */
 export function createBeams() {
   return [-0.5, 0.5].map((x) => {
-    const l = new SpotLight(0xffd9a0, 0, 90, 0.52, 0.85, 1.25);
-    l.target.position.set(x * 7, 0, -17);
+    const l = new SpotLight(0xffd9a0, 0, 90, WIDE, 1, 0.25);
+    l.target.position.set(x * 7, 0, -AHEAD);
     l.castShadow = false;
     return l;
   });
@@ -159,6 +165,15 @@ export function assemble(stock: Spec, model: (paint: Spec['paints'][number]) => 
     springs.instanceMatrix.needsUpdate = true;
     links.instanceMatrix.needsUpdate = true;
   };
+  let shining = false;
+  /** Lamps hardly show in full sun, so they come up as the day goes. */
+  function shine() {
+    const more = ((spec.glow ?? 1) - 1) / 2, dark = (1 - daylight.value) / 0.8; // added lamps mostly reach further and wider
+    for (const l of beams) {
+      l.intensity = shining ? 14 * (0.14 + 0.86 * dark) * (map.beams ?? 1) * (1 + 0.6 * more) : 0; // intensity, not visibility: changing the light count recompiles shaders
+      l.target.position.z = -AHEAD - 13 * more; l.angle = WIDE + 0.08 * more; l.distance = 90 + 50 * more;
+    }
+  }
   fit(null);
   update();
 
@@ -166,14 +181,8 @@ export function assemble(stock: Spec, model: (paint: Spec['paints'][number]) => 
     root, body, wheels, update,
     get spec() { return spec; }, get setup() { return setup; },
     refit(next) { const before = setup; setup = { ...next }; fit(before); update(); },
-    setHeadlights(on) {
-      uniforms.head.value = on ? 1 : 0;
-      const more = ((spec.glow ?? 1) - 1) / 2; // added lamps mostly reach further and wider
-      for (const l of beams) {
-        l.intensity = on ? 240 * (1 + 1.1 * more) : 0; // intensity, not visibility: changing the light count recompiles shaders
-        l.target.position.z = -17 - 13 * more; l.angle = 0.52 + 0.1 * more; l.distance = 90 + 50 * more;
-      }
-    },
+    setHeadlights(on) { shining = on; uniforms.head.value = on ? 1 : 0; shine(); },
+    shine,
     setBrake(on) { uniforms.brake.value = on ? 1 : 0; },
     setMud(amount) { uniforms.mud.value = Math.min(1, Math.max(0, amount)); },
   };

@@ -284,9 +284,9 @@ function interior(kit: Kit) {
   kit.add(box(0.3, 0.16, 0.025, 0.01).rotX(-0.15).move(0.02, 1.31, -0.58), { color: 0x16141a, gloss: 0.5 });
   kit.add(box(0.36, 0.09, 0.1, 0.015).move(-0.42, 1.28, -0.6), dash);
   const ring: P3[] = circle(0.185, 22).map(([a, b]) => [a, b, 0]);
-  const wheel = tube(ring, 0.014, 6, [0, 0, 1], true).add(box(0.35, 0.04, 0.02, 0.008), box(0.04, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.055, 0.03, 12));
+  const wheel = tube(ring, 0.014, 6, [0, 0, 1], true).add(box(0.35, 0.04, 0.02, 0.008), box(0.04, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.055, 0.03, 12), rod(0.022, 0.24, 6).move(0, 0, -0.24));
   kit.add(wheel.rotX(-0.42).move(-0.42, 1.35, -0.4), { color: 0x16141a });
-  kit.add(onScreen(box(0.22, 0.055, 0.02, 0.008).move(0, 1.665, -0.12)), dash);
+  kit.add(onScreen(box(0.22, 0.055, 0.02, 0.008).move(0, 1.665, -0.12).add(box(0.014, 0.014, 0.1, 0.002).move(0, 1.665, -0.055))), dash);
   // Drawer unit, a fridge and bedding in the back.
   kit.add(box(1.36, 0.16, 0.9, 0.012).move(0, 1.17, 1.7), { color: 0x4a4550 });
   kit.add(box(0.46, 0.3, 0.62, 0.03).move(0.36, 1.4, 1.7), { color: 0x9aa0a0 });

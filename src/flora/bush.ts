@@ -32,13 +32,14 @@ function clumpsOf(f: Form) {
   return clumps;
 }
 
-export function createBushes(): Model[] {
+/** `pointed`: tropical leaves instead of small round ones. */
+export function createBushes(pointed = false): Model[] {
   const material = foliageMaterial({ glow: 0.8, shadowLift: 0.9, underside: 0.85 });
   return FORMS.map((f) => {
     const clumps = clumpsOf(f), sway = (y: number) => 0.03 * y;
     const lods: BufferGeometry[] = LEAVES.map((l) => {
       const m = new Mesher();
-      crown(m, clumps, { ...l, size: l.size * f.leaf }, SHADE, f.seed);
+      crown(m, clumps, { ...l, size: l.size * f.leaf, pointed }, SHADE, f.seed);
       return m.build(sway);
     });
     return { lods, material, height: f.height, radius: f.radius };

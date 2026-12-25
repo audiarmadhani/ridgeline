@@ -13,6 +13,8 @@ export function buildFace(kit: Kit, paint: Paint) {
   const f = arch(-AXLE);
   const wing: P2[] = [[NOSE + 0.05, 0.64], [legZ(f, 0.64, true), 0.64], ...f.slice(1, -1), [legZ(f, SILL, false), SILL], [A - 0.004, SILL], [A - 0.004, HOOD], [NOSE + 0.05, HOOD]];
   kit.both(drop(flank(panel(wing, { depth: 0.21, bevel: 0.034, segments: 4, back: true }), -0.21)), body);
+  const foot = legZ(f, SILL, false);
+  kit.both(box(0.2, 0.012, A - foot + 0.006, 0.002).move(HALF - 0.122, SILL - 0.004, (A + foot) / 2), dark); // no paint underneath
 
   // ---- bonnet: a wide flat lid with a shallow raised field that narrows towards the nose
   const y = HOOD + 0.007, back = -0.735;

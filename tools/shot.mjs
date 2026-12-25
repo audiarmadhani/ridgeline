@@ -15,7 +15,7 @@ let bad = 0;
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) { bad++; if (bad < 12) console.log(`[${m.type()}]`, m.text().slice(0, 1500)); } });
 page.on('pageerror', (e) => { bad++; console.log('[pageerror]', e.message); });
 try {
-  await page.goto(`http://localhost:${process.env.PORT ?? 5317}${path}`);
+  await page.goto(`http://localhost:${process.env.PORT ?? 5317}${path}`, { timeout: 200000 });
   await page.waitForFunction(() => window.__ready === true, null, { timeout: 200000 });
   await page.screenshot({ path: out, timeout: 120000 });
   console.log(out, JSON.stringify(await page.evaluate(() => window.__stats ?? null)));

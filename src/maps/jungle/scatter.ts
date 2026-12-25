@@ -2,7 +2,7 @@ import { Color } from 'three/webgpu';
 import { BOULDER, PLANT, createBoulders, createBushes, createDeadTrees, createJungle, createPalms, createPlants } from '../../flora';
 import { createBananas, createBigLeaves, createMossLogs, createSwampPlants, createTreeFerns, createUnderstorey, LOG } from '../../flora/rainforest';
 import { createCairn, createLog, createSign } from '../../landmarks';
-import { flatness, HALF, heightAt, insideMap } from '../../world/height';
+import { fallAt, flatness, HALF, heightAt, insideMap } from '../../world/height';
 import { clamp01, fbm, lerp, noise, smooth } from '../../world/noise';
 import type { ScatterKit } from '../../world/scatter';
 import { createGate, createIdol, createRoots, createShrine, createWall, SHRINE } from './build';
@@ -35,7 +35,7 @@ export function scatter(kit: ScatterKit) {
   const treeFerns = kit.kind(createTreeFerns(), { near: 18, mid: 46, reach: 190 });
   const bananas = kit.kind(createBananas(), { near: 18, mid: 45, reach: 125 });
   const bigLeaves = kit.kind(createBigLeaves(), { near: 15, mid: 40, reach: 72, shadows: false });
-  const bushes = kit.kind(createBushes(), { near: 13, mid: 34, reach: 240, shadows: false });
+  const bushes = kit.kind(createBushes(true), { near: 13, mid: 34, reach: 240, shadows: false });
   const plants = kit.kind(createPlants(), { near: 14, mid: 38, reach: 82, shadows: false });
   const water = kit.kind(createSwampPlants(), { near: 20, mid: 55, reach: 150, shadows: false });
   const mossLogs = kit.kind(createMossLogs(), { near: 18, mid: 45, reach: 120, shadows: false });
@@ -176,11 +176,16 @@ export function scatter(kit: ScatterKit) {
   // ---- Boulders: dark, wet, in heaps ----
   const ok = (a: number, b: number, s: number) => clear(a, b, s * 1.15 + 0.4);
   const round = () => BOULDER.round + Math.floor(rnd() * 3);
+  /** A stone sunk as far as the ground falls away under it, and none on a wall. */
+  const set = (x: number, z: number, s: number, model: number, tilt: number) => {
+    const color = wetStone(), fall = fallAt(x, z, s * 0.9) / s;
+    if (fall < 1.3) put(boulders, x, z, s, color, { model, tilt, settle: false, sink: 0.3 + Math.max(0, fall - 0.25) });
+  };
   const heap = (x: number, z: number, scale: number, n: number) => {
-    if (ok(x, z, scale)) put(boulders, x, z, scale, wetStone(), { model: rnd() < 0.75 ? round() : Math.floor(rnd() * 2), tilt: 0.25, sink: 0.3 });
+    if (ok(x, z, scale)) set(x, z, scale, rnd() < 0.75 ? round() : Math.floor(rnd() * 2), 0.25);
     for (let k = 0; k < n; k++) {
       const a = rnd() * 6.28, d = scale * (0.8 + rnd() * 1.3), s = scale * lerp(0.22, 0.7, rnd() * rnd()), rx = x + Math.cos(a) * d, rz = z + Math.sin(a) * d;
-      if (ok(rx, rz, s)) put(boulders, rx, rz, s, wetStone(), { model: Math.floor(rnd() * 5), tilt: 0.35, sink: 0.3 });
+      if (ok(rx, rz, s)) set(rx, rz, s, Math.floor(rnd() * 5), 0.35);
     }
   };
   for (let i = 0; i < 260; i++) {
@@ -199,7 +204,7 @@ export function scatter(kit: ScatterKit) {
   // stones in the gorge, under both waterfalls, in the ravine, and beside the hard places
   for (let i = 0; i < 90; i++) {
     const t = rnd() * 2.6, j = Math.floor(t), a = GORGE[j], b = GORGE[j + 1], s = lerp(0.4, 1.9, rnd() * rnd()), x = lerp(a[0], b[0], t - j) + (rnd() - 0.5) * 17, z = lerp(a[1], b[1], t - j) + (rnd() - 0.5) * 6;
-    if (onDetour(x, z) > 2.7 + s && ok(x, z, s * 0.8) && flatness(x, z) > 0.4) put(boulders, x, z, s, wetStone(), { model: round(), tilt: 0.3, sink: 0.3 });
+    if (onDetour(x, z) > 2.7 + s && ok(x, z, s * 0.8) && flatness(x, z) > 0.4) set(x, z, s, round(), 0.3);
   }
   for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, r = PLUNGE.r + (rnd() - 0.4) * 5, s = lerp(0.6, 2.6, rnd() * rnd()), x = PLUNGE.x + Math.cos(a) * r, z = PLUNGE.z + Math.sin(a) * r; if (onWay(x, z).d > 3.6 + s && ravine(x, z).d > 2 + s) put(boulders, x, z, s, wetStone(), { model: round(), tilt: 0.3, sink: 0.3 }); }
   for (const [a, side, s] of [[6.6, 1, 2.0], [12.6, 1, 2.4], [13.6, -1, 1.6], [17, 1, 2.2], [19.2, -1, 2.6], [22.6, 1, 2.0], [26.1, 1, 1.5], [28.4, 1, 2.2], [35.2, -1, 2.4], [36.6, 1, 2.0], [38.5, 1, 2.6], [46.6, 1, 2.2], [50.2, -1, 2.4], [53.6, 1, 2.6], [55.4, -1, 2.0]]) { const p = wayAt(a), off = side * (3.9 + s * 1.2); heap(p.x - p.dz * off, p.z + p.dx * off, s, 4); }

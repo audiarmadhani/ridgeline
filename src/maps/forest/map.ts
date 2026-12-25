@@ -120,17 +120,18 @@ const across = (ax: number, az: number, bx: number, bz: number) => ({ x: (ax + b
 
 const obstacles: Obstacle[] = [
   { ...by(3, 138), kind: 'waves', length: 15, width: 5, height: 0.3, wave: 6, name: 'Root Heaves', tip: 'Take them slowly, one wheel at a time' },
-  { ...by(-13.5, 86), kind: 'lean', length: 9, width: 4.4, lean: 0.05, name: 'Grandfather', tip: 'He fell four hundred years ago. Drive on through' },
+  { ...by(-13.5, 86), kind: 'lean', length: 30, width: 4.4, lean: 0.05, name: 'Grandfather', tip: 'He fell four hundred years ago. Drive on through' },
   { ...across(-42, 55, -50, 33), kind: 'bridge', deck: 'logs', length: 24.4, width: 3.4, rise: 0.12, name: 'Beaver Causeway', tip: 'The logs roll. Keep straight and steady' },
   { ...by(-61.5, 3), kind: 'logs', count: 9, spacing: 1.1, radius: 0.17, width: 4.6, name: 'Corduroy Road' },
   { ...by(-50, -30.5), kind: 'mud', length: 13, width: 8, depth: 0.6, name: "Skidder's Grave", tip: 'Low range, lock the diffs, and F for the winch' },
   { ...by(4.6, -75), kind: 'rocks', length: 15, width: 6.4, size: 0.24, count: 30, name: 'Stone Creek', tip: 'Follow the water upstream' },
   { ...by(20.4, -112.4), kind: 'steps', count: 8, tread: 1.5, width: 5, name: 'Moss Stairs', tip: 'Low range, and no stopping halfway' },
   { ...by(33, -115, 3.6), kind: 'post' },
-  { ...across(12.5, -66.8, -7.5, -63), kind: 'bridge', deck: 'planks', length: 21.4, width: 3.3, sag: 0.35, rise: 0.05, name: 'Widow Bridge', tip: 'First under it, then over it. One truck at a time' },
+  { ...across(12.5, -66.8, -7.5, -63), kind: 'bridge', deck: 'planks', length: 21.4, width: 3.3, sag: 0.35, rise: 0.05, rail: 'own', name: 'Widow Bridge', tip: 'First under it, then over it. One truck at a time' },
   { ...by(-39, -68.6), kind: 'rocks', length: 17, width: 6, size: 0.36, count: 26, name: 'The Marbles', tip: 'Put your tyres on the stones, not between them' },
   { ...by(-79, -99.5), kind: 'pool', length: 13, width: 10, depth: 0.65, name: 'Candle Hollow', tip: 'Deeper than it looks. The posts are there for a reason' },
-  { ...by(-76, -156.5), kind: 'logs', count: 3, spacing: 3.4, radius: 0.24, width: 5, name: 'Windfall' },
+  { ...by(-105.5, -123), kind: 'logs', count: 9, spacing: 1.75, radius: 0.13, width: 4.8, name: 'Root Ladder', tip: 'Rung by rung. Low range and an even foot' },
+  { ...by(-76, -156.5), kind: 'logs', count: 3, spacing: 3.4, radius: 0.17, width: 5, name: 'Windfall' },
   { x: CLEFT.x, z: CLEFT.z, turn: Math.atan2(-CLEFT.dx, -CLEFT.dz), kind: 'bridge', deck: 'beams', length: 7.2, width: 2.8, name: 'Two Beams', tip: 'Line up before you roll' },
   { ...by(-15, -211), kind: 'lean', length: 17, width: 7, lean: -0.15, name: 'Tilted Ledge', tip: 'Slow, and hug the hill' },
   { ...by(20, -221), kind: 'rocks', length: 14, width: 5.5, size: 0.27, count: 22, name: 'Badger Rocks', tip: 'Tyres on the stones' },
@@ -162,7 +163,7 @@ const map: MapDef = {
       palette: { sun: 0xff9a60, ambientSky: 0x8c86cc, ambientGround: 0x54507c, skyZenith: 0x6c78b4, skyMid: 0xdc9c9c, skyHorizon: 0xffc48c, cloud: 0xffb090, fogNear: 0x7c6c94, fogFar: 0xf0a67e, fogSun: 0xffb264 },
     },
     night: {
-      sunIntensity: 1.5, ambientIntensity: 1.55,
+      sunIntensity: 1.5, ambientIntensity: 1.8,
       palette: { sun: 0x8fb2ff, ambientSky: 0x4478d8, ambientGround: 0x24507c, skyZenith: 0x142a5a, skyMid: 0x2f5f94, skyHorizon: 0x6fa2c0, cloud: 0x3a6490, fogNear: 0x2a5478, fogFar: 0x5a90b0, fogSun: 0x7fb0c8 },
     },
   },
@@ -188,13 +189,14 @@ const map: MapDef = {
     const bench = toBench(x, z).d, cut = toCut(x, z), gorge = smooth(9, 5, cut.d) * smooth(-14, 2, -Math.abs(at.height)); // the floor of the ravine
     const cutD = cut.d, cutW = cut.w, line = Math.min(bench, cutD);
     const water = Math.min(s.d, (e - 0.95) * 11, cutD < 1e3 && at.height < 1 ? cutD - 1 : 1e3);
-    const steep = smooth(0.80, 0.66, at.flat + 0.09 * fbm(x / 14, z / 14, 2)), rough = high * smooth(-0.12, 0.08, fbm(x / 10 + 7, z / 10, 2)) * smooth(2.6, 4.2, line);
-    const rock = Math.max(steep, rough) * smooth(4, 9, Math.min(s.d, (e - 0.95) * 11));
+    // green slopes, rock only where they are steep; a little sooner on the walls of the ravine, where little soil is left
+    const thin = 0.08 * smooth(19, 13, cutD), steep = smooth(0.70 + thin, 0.60 + thin, at.flat + 0.05 * fbm(x / 14, z / 14, 2));
+    const rock = steep * smooth(4, 9, Math.min(s.d, (e - 0.95) * 11));
     const moss = Math.max(smooth(26, 5, s.d), gorge), glen = smooth(34, 18, Math.hypot(x - HOLLOW.x, z - HOLLOW.z)), camp = smooth(30, 16, Math.hypot(x - CAMP.x, z - CAMP.z));
-    const needles = smooth(-0.12, 0.34, fbm(x / 30 + 9, z / 30, 3)); // drifts of needles between cushions of moss
+    const needles = smooth(-0.12, 0.34, fbm(x / 30 + 9, z / 30, 3)) * smooth(0.72, 0.86, at.flat); // drifts of needles between cushions of moss
     const ragged = line + 0.7 * noise(x / 2.7, z / 2.7), worn = 0.9 * smooth(2.7, 1.5, ragged) * smooth(-0.75, -0.2, noise(x / 8, z / 8));
     const chips = camp * smooth(-0.1, 0.25, fbm(x / 9 + 3, z / 9, 2)) * 0.8; // sawdust and churned earth
-    const dirt = Math.max(worn, chips, 0.75 * smooth(4.6, 3.4, cutD) * (cutW > 0 && at.height < 3 ? 1 : 0), 0.6 * (1 - glen) * smooth(0.36, 0.5, fbm(x / 17 - 4, z / 17, 2)));
+    const dirt = Math.max(worn, chips, 0.75 * smooth(4.6, 3.4, cutD) * (cutW > 0 && at.height < 3 ? 1 : 0), 0.6 * (1 - glen) * smooth(0.72, 0.86, at.flat) * smooth(0.36, 0.5, fbm(x / 17 - 4, z / 17, 2)));
     return {
       grass: (1 - rock) * (1 - 0.95 * dirt) * (0.35 + 0.75 * smooth(-0.25, 0.25, fbm(x / 13, z / 13, 2)) * (1 - 0.6 * needles)) * smooth(1.5, 4, water),
       hue: clamp01(0.36 + 0.55 * needles * (1 - 0.8 * glen) + 0.14 * noise(x / 12, z / 12) - 0.34 * moss - 0.25 * high - 0.5 * smooth(26, 8, Math.hypot(x - 6, z - 172)) - 0.3 * glen), dirt, rock,

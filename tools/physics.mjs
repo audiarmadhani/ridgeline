@@ -5,7 +5,7 @@ const id = process.argv[2] ?? 'valley';
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&car=${process.env.CAR ?? 'wagon'}&dpr=1&chase=1&off=grass,shadow,water,post`);
+await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&car=${process.env.CAR ?? 'wagon'}&dpr=1&chase=1&off=grass,shadow,water,post`, { timeout: 200000 });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 console.log(await page.evaluate(async () => {
   const g = window.__game, v = g.driver.vehicle, S = g.solid, H = await import('/src/world/height.ts'), out = []; g.stop();

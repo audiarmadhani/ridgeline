@@ -137,7 +137,8 @@ function tail(kit: Kit) {
   // Shut lines.
   kit.both(onRear(panel(rect(G - 0.004, CLAD + 0.01, G + 0.012, yt - 0.01), { depth: 0.03 }), TAIL - 0.039), dark);
   kit.add(box(2 * cabinHalf(yt) - 0.03, 0.03, 0.03, 0.003).move(0, yt + 0.003, TAIL - 0.036), dark);
-  kit.add(box(2 * w - 0.03, 0.56, 0.05, 0.002).move(0, 0.97, z - 0.03), dark);
+  kit.add(box(2 * w - 0.03, 0.36, 0.05, 0.002).move(0, 0.87, z - 0.03), dark);
+  kit.add(box(1.62, 0.2, 0.05, 0.002).move(0, 1.15, z - 0.03), dark); // the shoulder rolls in here
 
   // Black grip bar over a blank plate, wiper, high lamp.
   kit.add(box(0.74, 0.042, 0.03, 0.008).move(0, 1.128, TAIL + 0.004), piano);
@@ -188,9 +189,6 @@ function furniture(kit: Kit) {
   kit.both(box(0.16, 0.05, 0.07, 0.012).move(0.905, 1.262, mz + 0.01), trim);
   kit.both(onFront(panel(poly([[0.93, 1.245, 0.03], [1.105, 1.255, 0.045], [1.1, 1.455, 0.045], [0.94, 1.455, 0.03]], 3), { depth: 0.1, bevel: 0.03, segments: 2, back: true }), mz + 0.05), piano);
   kit.both(onRear(panel(rect(0.95, 1.275, 1.085, 1.435, 0.02, 3), { depth: 0.004 }), mz + 0.049), chrome);
-  // Fuel flap on the left.
-  kit.add(shell(onSide(panel(rect(2.045, 0.95, 2.175, 1.09, 0.02, 3), { depth: 0.002 }), HALF)).mirrored(), dark);
-  kit.add(shell(onSide(panel(rect(2.05, 0.955, 2.17, 1.085, 0.016, 3), { depth: 0.007, bevel: 0.003 }), HALF)).mirrored(), skin);
   // Side repeaters behind the front wheels.
   kit.both(shell(onSide(panel(poly([[-0.83, 1.1, 0.006], [-0.765, 1.1, 0.006], [-0.765, 1.14, 0.006], [-0.845, 1.14, 0.006]], 2), { depth: 0.014, bevel: 0.004 }), HALF - 0.002)), { color: colors.amber, gloss: 0.5 });
 }
@@ -213,7 +211,7 @@ function interior(kit: Kit) {
   const ring: P3[] = circle(0.19, 22).map(([a, b]) => [a, b, 0]);
   const wheel = tube(ring, 0.015, 6, [0, 0, 1], true).add(box(0.36, 0.04, 0.02, 0.008), box(0.04, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.055, 0.03, 12));
   kit.add(wheel.rotX(-0.4).move(-0.4, 1.34, -0.3), { color: 0x16141a });
-  kit.add(onScreen(box(0.24, 0.06, 0.02, 0.008).move(0, 1.7, -0.1)), dash);
+  kit.add(onScreen(box(0.24, 0.06, 0.02, 0.008).move(0, 1.7, -0.1).add(box(0.014, 0.014, 0.1, 0.002).move(0, 1.7, -0.055))), dash);
   // Two boxes and a rug in the boot.
   kit.add(box(0.6, 0.26, 0.5, 0.03).move(0.32, 1.22, 1.72), { color: 0x4a5a63 });
   kit.add(box(0.62, 0.05, 0.52, 0.02).move(0.32, 1.36, 1.72), { color: 0x39454c });

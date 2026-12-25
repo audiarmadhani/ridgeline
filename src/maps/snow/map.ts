@@ -1,6 +1,6 @@
 import { fbm, lerp, noise, smooth } from '../../world/noise';
 import type { MapDef, Obstacle } from '../types';
-import { cornice, FINDS, glacier, isleRadius, LAKE, lakeRadius, land, LOOKOUT, SUN } from './land';
+import { cornice, FINDS, glacier, isleRadius, LAKE, lakeRadius, land, LOOKOUT, RIDGE, SUN } from './land';
 import { LENGTH, mark, onTrack, trackPoint, type OnTrack, type Stage } from './track';
 
 /** Places where stones and dry grass stick out of the snow. */
@@ -8,6 +8,8 @@ export const stony = (x: number, z: number) => smooth(0.34, 0.52, fbm(x / 38 + 2
 
 /** The start, in metres along the track. */
 export const START = mark('start') + 20;
+/** Where an arch of old ice stands over the climb out of the hollow. */
+export const ARCH = mark('tarn') + 28;
 const from = trackPoint(START);
 
 /** Puts an obstacle on the track, `s` metres along it and `side` metres to the right. */
@@ -18,6 +20,7 @@ const obstacles: Obstacle[] = [
   on(mark('moguls') + 2, { kind: 'waves', length: 18, width: 6, height: 0.3, wave: 6 }),
   on(mark('lead'), { kind: 'bridge', deck: 'planks', length: 12.4, width: 3.3, rail: true, sag: 0.12, name: 'The Open Lead', tip: 'Line up on the ice and roll across' }),
   on(mark('camppool'), { kind: 'pool', length: 10, width: 6, depth: 0.5, name: 'Camp Pool' }),
+  on(RIDGE.s, { kind: 'lean', length: 19, width: 9, lean: 0, name: 'Pressure Ridge', tip: 'The lake pushed its ice up here. Take each fold square' }),
   on(mark('moraine') + 13, { kind: 'rocks', length: 13, width: 6, size: 0.26, count: 30, name: 'The Blue Gorge', tip: 'Low range over the stones' }),
   on(mark('stairs') + 9, { kind: 'steps', count: 13, tread: 1.1, width: 5, name: 'The Old Stairs' }),
   on(mark('crevasse'), { kind: 'bridge', deck: 'planks', length: 12.6, width: 3.2, rail: true, sag: 0.4, name: 'The Crevasse', tip: 'Straight on, and do not look down' }),
@@ -27,10 +30,11 @@ const obstacles: Obstacle[] = [
   on(mark('lean') + 2, { kind: 'lean', length: 20, width: 7, lean: 0.17, name: 'The Leaning Ledge', tip: 'Keep to the hill, no sudden moves' }),
   on(mark('debris') + 24, { kind: 'rocks', length: 20, width: 6.4, size: 0.34, count: 34, name: 'The Avalanche', tip: 'Pick a line between the blocks' }),
   on(mark('tarn') + 2, { kind: 'pool', length: 13, width: 7, depth: 0.72, name: 'Hollow Tarn', tip: 'Deep in the middle: have the winch ready' }),
-  on(mark('turn') + 38, { kind: 'logs', count: 4, spacing: 3.1, radius: 0.18, width: 5.6 }),
+  on(ARCH, { kind: 'waves', length: 13, width: 6, height: 0.24, wave: 6.5, name: 'The Ice Gate', tip: 'Under the arch, one wheel at a time' }),
+  on(mark('turn') + 38, { kind: 'logs', count: 4, spacing: 3.1, radius: 0.16, width: 5.6 }),
   on(mark('pitch') + 7, { kind: 'post', name: 'The Last Pitch', tip: 'Steep: low range, locked, or winch to the post' }, 4.6),
   on(mark('pass') + 4, { kind: 'rocks', length: 14, width: 6, size: 0.28, count: 26, name: 'The Gate', tip: 'The pass is through. Pick your way over the scree' }),
-  on(mark('pass') + 44, { kind: 'logs', count: 3, spacing: 3, radius: 0.18, width: 5.4 }),
+  on(mark('pass') + 44, { kind: 'logs', count: 3, spacing: 3, radius: 0.16, width: 5.4 }),
 ];
 
 const PACE: Record<Stage, { speed: number; low?: boolean }> = {
@@ -42,6 +46,7 @@ const CARE: [number, number, { speed: number; low: boolean; winch?: boolean }][]
   [mark('logs') - 8, mark('logs') + 14, { speed: 2, low: true }],
   [mark('moguls') - 10, mark('moguls') + 14, { speed: 2, low: true }],
   [mark('lead') - 14, mark('lead') + 10, { speed: 2.2, low: true }],
+  [RIDGE.s - 12, RIDGE.s + 11, { speed: 2.4, low: true }],
   [mark('camppool') - 9, mark('camppool') + 12, { speed: 2.4, low: true }],
 ];
 const route: MapDef['route'] = [];
@@ -66,7 +71,7 @@ const snow: MapDef = {
     sun: 0xffdcc4, ambientSky: 0x8fd0fb, ambientGround: 0xb4cdf0,
     skyZenith: 0xa8dcf2, skyMid: 0xdfeef4, skyHorizon: 0xffdcd8, cloud: 0xfff4f2, fogNear: 0xb9def0, fogFar: 0xf8cfd2, fogSun: 0xffb6ac,
     // no earth shows on this map: `dirt` is glacier ice, on the walls of the gorge and polished along the way
-    fieldA: 0xd3e9f5, fieldB: 0xecf5fa, fieldC: 0xf3ebf3, dirt: 0x86cdea, shore: 0xdfeefa, rock: 0xa09aa4, rockWarm: 0xb0a5a6, peak: 0xf3f4fa,
+    fieldA: 0xd3e9f5, fieldB: 0xecf5fa, fieldC: 0xf3ebf3, dirt: 0xabd8e8, shore: 0xdfeefa, rock: 0xa09aa4, rockWarm: 0xb0a5a6, peak: 0xf3f4fa,
     track: 0xa6d4ee, waterShallow: 0x8fd3e6, waterDeep: 0x3f93b8,
   },
   sun: SUN, sunIntensity: 3.0, ambientIntensity: 2.45, sunLean: 0.12,
@@ -103,6 +108,7 @@ const snow: MapDef = {
   },
   field: 'snow', deep: 'snow',
   // glare ice under snow tyres: worse than earth, better than the lake
+  beams: 0.28,
   grip: { dirt: { grip: 0.7, drag: 0.02 } },
   grass: { short: 0.18, tall: 0.5, color: 0xd8b78c, tint: 0.85 },
   backdrop: { rock: 9000, peak: -500, strata: 0.08 },

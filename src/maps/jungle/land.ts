@@ -37,6 +37,10 @@ function curve(points: Point[]) {
       const k = key(u, v), list = buckets.get(k); if (list) list.push(i); else buckets.set(k, [i]);
     }
   }
+  // the same numbers laid out flat: the bake asks for the nearest stretch millions of times
+  const n = line.length - 1, X = new Float64Array(n + 1), Z = new Float64Array(n + 1), DX = new Float64Array(n), DZ = new Float64Array(n), LEN = new Float64Array(n), MX = new Float64Array(n), MZ = new Float64Array(n), OUT = new Float64Array(n);
+  line.forEach(([x, z], i) => { X[i] = x; Z[i] = z; });
+  for (let i = 0; i < n; i++) { DX[i] = X[i + 1] - X[i]; DZ[i] = Z[i + 1] - Z[i]; LEN[i] = DX[i] * DX[i] + DZ[i] * DZ[i]; MX[i] = X[i] + DX[i] / 2; MZ[i] = Z[i] + DZ[i] / 2; OUT[i] = (Math.sqrt(LEN[i]) / 2 + 22.5) ** 2; }
   /** Where the curve is at `along`, with its direction. */
   const at = (along: number) => {
     const f = Math.min(line.length - 1.001, Math.max(0, along * 8)), i = Math.floor(f), t = f - i, a = line[i], b = line[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -47,11 +51,13 @@ function curve(points: Point[]) {
     if (!list) return NONE;
     // The height is a mean of every stretch nearby that forgets the far ones quickly, so where two legs of a hairpin meet the land has no step.
     let best = 1e9, bank = 0, along = -1, sum = 0, ys = 0;
-    for (const i of list) {
-      const a = line[i], b = line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp01(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz));
-      const ex = a[0] + dx * t - x, ez = a[1] + dz * t - z, d2 = ex * ex + ez * ez;
+    for (let k = 0; k < list.length; k++) {
+      const i = list[k], mx = x - MX[i], mz = z - MZ[i];
+      if (mx * mx + mz * mz > OUT[i]) continue; // too far to count
+      const dx = DX[i], dz = DZ[i]; let t = ((x - X[i]) * dx + (z - Z[i]) * dz) / LEN[i]; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const ex = X[i] + dx * t - x, ez = Z[i] + dz * t - z, d2 = ex * ex + ez * ez;
       if (d2 > 500) continue;
-      const w = 1 / (d2 + 0.6) ** 4; sum += w; ys += w * lerp(a[2], b[2], t);
+      const a = line[i], b = line[i + 1], v = (d2 + 0.6) * (d2 + 0.6), w = 1 / (v * v); sum += w; ys += w * lerp(a[2], b[2], t);
       if (d2 < best) { best = d2; bank = lerp(a[3], b[3], t); along = (i + t) / 8; }
     }
     return best > 499 ? NONE : { d: Math.sqrt(best), y: ys / sum, bank, along };

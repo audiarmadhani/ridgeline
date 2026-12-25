@@ -70,7 +70,8 @@ export function frontBumper(kit: Kit) {
   const skid = poly([[-0.33, 0.405, 0.01], [0.33, 0.405, 0.01], [0.41, 0.525, 0.02], [-0.41, 0.525, 0.02]], 2);
   kit.add(onFront(panel(skid, { depth: 0.024, bevel: 0.008, back: true })).move(0, -0.465, 0).rotX(0.3).move(0, 0.462, zf + 0.05), silver);
   for (const x of [-0.2, 0, 0.2]) kit.add(onFront(panel(rect(x - 0.045, 0.43, x + 0.045, 0.448, 0.008, 2), { depth: 0.004 })).move(0, -0.465, -0.0215).rotX(0.3).move(0, 0.462, zf + 0.05), dark);
-  kit.add(box(0.66, 0.014, 0.5, 0.005).rotX(0.03).move(0, 0.41, zf + 0.32), silver);
+  kit.add(box(0.66, 0.014, 0.56, 0.005).rotX(0.03).move(0, 0.41, zf + 0.3), silver);
+  kit.both(box(0.035, 0.12, 0.05, 0.006).move(0.28, 0.465, zf + 0.4), dark);
   kit.add(box(0.9, 0.09, 0.3, 0.01).move(0, 0.55, NOSE + 0.1), dark);
   // Fairlead with the hook parked on it.
   const y = 0.578;

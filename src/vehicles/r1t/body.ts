@@ -115,15 +115,16 @@ export function buildBody(kit: Kit, colours: Paint): Soup {
 /** Everything dark behind the skin, and the flat floor with the battery in it. */
 function under(kit: Kit) {
   for (const c of [-AXLE, AXLE]) {
-    kit.both(onSide(panel([...arch(c, ARCH_R + 0.004, 0.6, 0.6), ...arch(c, ARCH_R - 0.012, 0.6, 0.6).reverse()], { depth: 0.44, back: true }), 0.48), dark);
+    kit.both(onSide(panel([...arch(c, ARCH_R + 0.004, 0.6, 0.6), ...arch(c, ARCH_R - 0.012, 0.6, 0.6).reverse()], { depth: 0.47, back: true }), 0.48), dark);
     kit.both(onSide(panel(arch(c, ARCH_R + 0.004, 0.76, 0.76), { depth: 0.012, back: true }), 0.474), dark);
   }
   kit.add(box(0.94, 0.33, 1.2, 0.02).move(0, 0.925, -1.72), dark); // front boot, above the drive unit
   kit.add(box(1.5, 0.34, 0.12, 0.02).move(0, 0.82, -2.31), dark);
+  kit.add(box(1.4, 0.03, 0.18, 0.004).move(0, 0.74, -2.39), dark); // closes the nose from below
   kit.add(box(1.74, 0.5, 2.16, 0.01).move(0, 0.8, -0.04), dark);
   kit.add(box(1.7, 0.2, 0.36, 0.01).move(0, 0.74, 2.47), dark);
   // Battery tray with cooling ribs and a guard plate; subframes at both ends.
-  kit.add(box(1.72, 0.09, 2.12, 0.02).move(0, 0.545, 0), clad);
+  kit.add(box(1.83, 0.09, 2.12, 0.02).move(0, 0.545, 0), clad);
   kit.add(box(1.2, 0.02, 1.96, 0.008).move(0, 0.497, 0), steel);
   for (const x of [-0.45, -0.15, 0.15, 0.45]) kit.add(box(0.05, 0.012, 1.84, 0.005).move(x, 0.486, 0), trim);
   for (const s of [-1, 1]) {
@@ -134,10 +135,14 @@ function under(kit: Kit) {
 
 function bed(kit: Kit, paint: Style) {
   const len = BED1 - BED0, mid = (BED0 + BED1) / 2;
-  kit.add(box(2 * WALL, 0.07, len + 0.04, 0.004).move(0, FLOOR - 0.035, mid), clad);
+  // The floor is narrow between the wheels, and the wheel houses follow the arches.
+  const wing = arch(AXLE, ARCH_R + 0.018, FLOOR - 0.03), a = wing[0][0] + 0.01, b = wing[wing.length - 1][0] - 0.01;
+  kit.add(box(0.96, 0.07, len + 0.04, 0.004).move(0, FLOOR - 0.035, mid), clad);
+  for (const [z0, z1] of [[BED0 - 0.02, a], [b, BED1 + 0.02]]) kit.both(box(WALL - 0.47, 0.07, z1 - z0, 0.004).move((WALL + 0.47) / 2, FLOOR - 0.035, (z0 + z1) / 2), clad);
   for (let i = -4; i <= 4; i++) kit.add(box(0.06, 0.012, len - 0.1, 0.005).move(i * 0.155, FLOOR + 0.003, mid), trim);
-  kit.both(box(0.26, 0.22, 1.14, 0.03).move(0.64, 0.985, AXLE), clad); // wheel houses
-  kit.both(box(0.03, 0.4, len + 0.04, 0.004).move(WALL + 0.012, 1.075, mid), clad);
+  kit.both(onSide(panel([...wing, ...arch(AXLE, ARCH_R + 0.008, FLOOR - 0.03).reverse()], { depth: WALL - 0.45 }), 0.46), clad);
+  kit.both(onSide(panel(wing, { depth: 0.008, back: true }), 0.455), clad);
+  kit.both(onSide(panel([[BED0 - 0.02, 0.875], ...arch(AXLE, ARCH_R + 0.012, 0.875), [BED1 + 0.02, 0.875], [BED1 + 0.02, 1.275], [BED0 - 0.02, 1.275]], { depth: 0.03, back: true }), WALL - 0.003), clad);
   kit.add(box(2 * WALL + 0.04, 0.42, 0.05, 0.004).move(0, 1.07, BED0 - 0.015), clad);
   kit.add(box(2 * WALL + 0.04, 0.4, 0.04, 0.004).move(0, 1.075, BED1 + 0.01), clad);
   // Rails along the top of the sides, with a slot for sliding tie-downs.

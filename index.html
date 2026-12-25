@@ -1,18 +1,19 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ridgeline</title><link rel="icon" href="data:,">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ridgeline</title><meta name="description" content="A slow off-road drive to the lookout."><meta name="theme-color" content="#cdb9c4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffc93f'/%3E%3Cpath d='M4 25l8-14 5 8 3-5 8 11z' fill='%233a2a40'/%3E%3C/svg%3E">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cdb9c4; }
   body { color: #fff6ea; font: 500 14px/1.7 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
   canvas { display: block; touch-action: none; }
-  .hud { position: fixed; text-shadow: 0 1px 7px #2b1c3399, 0 0 2px #2b1c3366; pointer-events: none; transition: opacity 1.2s; }
+  .hud { position: fixed; text-shadow: 0 1px 8px #2b1c33bb, 0 1px 2px #2b1c33aa; pointer-events: none; transition: opacity 1.2s; }
   .gone { opacity: 0; }
   #title { left: 32px; top: 26px; }
   #title h1 { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
   #title p { margin: 4px 0 0; font-size: 16px; }
   #help { left: 32px; right: 32px; bottom: 24px; }
-  #help b { font-weight: 700; }
+  #help b { font-weight: 700; } #help.gone { transition-duration: .35s; } body:not(.paused, .working) :is(#gauges, #state) { transition-delay: .3s; }
   #gauges, #state, #compass { opacity: 0; }
   .driving #gauges, .driving #state, .driving #compass { opacity: 1; }
   #gauges { left: 28px; bottom: 24px; display: flex; gap: 10px; }
@@ -21,7 +22,7 @@
   #state { right: 32px; bottom: 28px; display: flex; gap: 6px; text-shadow: none; }
   #state b { min-width: 14px; padding: 2px 9px; border-radius: 6px; background: #2b1c3366; text-align: center; opacity: .75; }
   #state b.on { background: #fffaf0; color: #3a2a40; opacity: 1; }
-  #compass { top: 34px; left: 50%; width: 380px; height: 0; margin-left: -190px; border-top: 1.5px solid #fffaf0aa; font-size: 11px; font-weight: 700; line-height: 1; }
+  #compass { --half: 190px; top: 34px; left: 50%; width: calc(2 * var(--half)); height: 0; margin-left: calc(-1 * var(--half)); border-top: 1.5px solid #fffaf0aa; font-size: 11px; font-weight: 700; line-height: 1; }
   #compass span, #compass i { position: absolute; left: 50%; top: 0; }
   #compass span { width: 21px; height: 21px; line-height: 21px; border-radius: 50%; background: #2b1c33aa; text-align: center; text-shadow: none; }
   #compass .minor { width: 17px; height: 17px; line-height: 17px; font-size: 8px; }
@@ -35,45 +36,114 @@
   #workshop .set { display: flex; flex-wrap: wrap; gap: 6px; }
   #workshop button { font: inherit; font-weight: 600; color: inherit; border: 0; border-radius: 8px; padding: 6px 11px; background: #eadfd0; cursor: pointer; }
   #workshop button:hover { background: #e0d2bf; } #workshop button[aria-pressed="true"] { background: #3a2a40; color: #fff6ea; }
-  #workshop button:focus-visible, #modify:focus-visible { outline: 2.5px solid #d9661f; outline-offset: 2px; }
+  #workshop button:focus-visible { outline: 2.5px solid #d9661f; outline-offset: 2px; }
   #workshop .paint { width: 38px; height: 38px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #3a2a4033; } #workshop .paint[aria-pressed="true"] { box-shadow: 0 0 0 2.5px #fff6ea, 0 0 0 5px #3a2a40; }
   #workshop .set:has(.paint) { gap: 13px; padding: 5px; }
   #workshop .foot { display: flex; gap: 8px; padding: 14px 24px 20px; border-top: 1px solid #3a2a4022; } #workshop .foot button { flex: 1; padding: 10px; } #workshop .foot .done { background: #f08a2c; color: #2b1c33; }
-  #modify { font: inherit; font-weight: 650; border: 0; border-radius: 10px; padding: 8px 18px; margin-bottom: 24px; background: #fff6ea; color: #3a2a40; cursor: pointer; }
-  @media (max-width: 760px) { #compass { width: 240px; margin-left: -120px; } }
+  @media (max-width: 760px) { #compass { --half: 120px; } }
+  @media (max-width: 1010px) { #title { top: 84px; } }
   #note { left: 0; right: 0; bottom: 84px; text-align: center; font-size: 17px; opacity: 0; transition: opacity .4s; }
-  #note.on { opacity: 1; }
+  #note.on { opacity: 1; } .working #note { right: min(372px, 88vw); }
+  #compass .tower { width: 21px; height: 21px; border: 0; background: #2b1c33aa; box-shadow: none; }
+  #compass .tower::before { content: ""; position: absolute; inset: 3px 4px; background: #fffaf0; clip-path: polygon(50% 0, 88% 24%, 76% 24%, 76% 46%, 92% 46%, 92% 56%, 76% 56%, 90% 100%, 76% 100%, 66% 62%, 34% 62%, 24% 100%, 10% 100%, 24% 56%, 8% 56%, 8% 46%, 24% 46%, 24% 24%, 12% 24%); }
+  #compass .tower.on { background: #2b1c33; box-shadow: 0 0 10px #ffd23f; } #compass .tower.on::before { background: #ffd23f; }
   #compass .flag { width: 15px; height: 15px; border: 0; border-radius: 0; background: linear-gradient(#ff9a2e, #ff9a2e) center / 100% 100%; box-shadow: none; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
   #compass .crate { width: 10px; height: 10px; border-radius: 2px; background: #c98f5c; box-shadow: none; } #compass i[hidden] { display: none; }
-  #next { top: 54px; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 650; opacity: 0; font-variant-numeric: tabular-nums; }
+  #next { top: 52px; left: 50%; transform: translateX(-50%); padding: 1px 10px; border-radius: 7px; background: #2b1c3359; text-shadow: none; white-space: nowrap; font-size: 13px; font-weight: 650; opacity: 0; font-variant-numeric: tabular-nums; }
+  .shot #gauges, .shot #state { opacity: 0 !important; }
   .driving #next { opacity: 1; } .arrived #next, .arrived #compass .flag { opacity: 0 !important; }
-  #menu { position: fixed; inset: 0; display: none; align-content: safe center; justify-items: center; overflow: auto; background: #2b1c33dd; }
-  body:has(#menu[open]) .hud { opacity: 0 !important; }
-  #menu h2 { margin: 14px 0 0; font-size: 15px; font-weight: 650; }
-  #cars { display: flex; gap: 12px; padding: 12px 24px; flex-wrap: wrap; justify-content: center; max-width: 1310px; }
-  #cars button { box-sizing: border-box; width: 150px; padding: 8px 12px 11px; border: 0; border-radius: 14px; background: #fff6ea; color: #3a2a40; font: inherit; text-align: left; display: flex; flex-direction: column; cursor: pointer; }
-  #cars img { width: 100%; height: 84px; object-fit: contain; } #cars b { font-size: 15px; line-height: 1.25; } #cars span { font-size: 12px; line-height: 1.3; margin-top: 2px; }
-  #cars [aria-current] { background: #ffd98a; }
-  #cars button:hover, #cars button:focus-visible { outline: 3px solid #fff6ea; outline-offset: 3px; }
-  #menu[open] { display: grid; }
-  #maps { display: flex; gap: 14px; padding: 14px 24px; flex-wrap: wrap; justify-content: center; }
-  #maps a { box-sizing: border-box; width: 190px; height: 176px; padding: 14px; position: relative; border-radius: 14px; display: flex; flex-direction: column; justify-content: flex-end; color: #fff; text-decoration: none; text-shadow: 0 1px 6px #2b1c33cc, 0 0 2px #2b1c33; }
-  #maps a:hover, #maps a:focus-visible { outline: 3px solid #fff6ea; outline-offset: 3px; }
-  #maps b { font-size: 19px; line-height: 1.2; } #maps span { line-height: 1.35; margin-top: 5px; min-height: 57px; }
-  #maps small { position: absolute; top: 12px; right: 14px; font-size: 12px; font-weight: 650; }
-  #maps i { width: 14px; height: 14px; border-radius: 50%; margin-bottom: auto; border: 2px solid #fff; background: #2b1c3355; }
-  #maps i.lit { background: #ffd23f; box-shadow: 0 0 18px 6px #ffd23faa; }
+  [hidden] { display: none !important; }
+  .paused .hud { opacity: 0 !important; transition: opacity .15s; }
+  #menu { position: fixed; inset: 0; display: none; grid-template-rows: auto 1fr; background: #2b1c33e6; line-height: 1.4; overflow: hidden; }
+  #menu[open] { display: grid; animation: open .16s ease-out; }
+  @keyframes open { from { opacity: 0; } }
+  #menu button { font: inherit; font-weight: 650; color: inherit; border: 0; cursor: pointer; }
+  #menu .tabs { display: flex; justify-content: center; gap: 6px; padding: 26px 24px 0; }
+  #menu .tabs button { padding: 7px 20px; border-radius: 10px; background: none; font-size: 16px; color: #fff6eabb; }
+  #menu .tabs button:hover { color: #fff6ea; } #menu .tabs [aria-selected="true"] { background: #fff6ea; color: #3a2a40; }
+  #menu .pages { overflow: auto; display: grid; align-content: safe center; justify-items: center; padding: 20px 24px 32px; }
+  #menu :is(a, button):focus-visible { outline: 3px solid #ffc93f; outline-offset: 3px; }
+  #menu .pause { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 72px; align-items: center; }
+  #menu .left { width: 340px; } #menu h2 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -0.01em; }
+  #menu .status { margin: 4px 0 18px; font-size: 15px; font-variant-numeric: tabular-nums; }
+  #menu .list { display: grid; gap: 8px; }
+  #menu .list > button, #menu .wide { padding: 11px 18px; border-radius: 12px; background: #fff6ea1f; text-align: left; font-size: 15px; }
+  #menu .list > button:hover, #menu .wide:hover { background: #fff6ea33; } #menu .list > .main { background: #ffc93f; color: #3a2a40; } #menu .list > .main:hover { background: #ffd668; }
+  #menu .level { display: flex; align-items: center; justify-content: space-between; padding: 5px 0 0 18px; font-weight: 650; font-size: 15px; }
+  #menu .steps { display: flex; gap: 4px; } #menu .steps button { min-width: 32px; padding: 6px 8px; border-radius: 8px; background: #fff6ea1f; font-size: 13px; }
+  #menu .steps button:hover { background: #fff6ea33; } #menu .steps [aria-pressed="true"] { background: #fff6ea; color: #3a2a40; }
+  #menu table { border-spacing: 0 5px; font-size: 14px; } #menu th { text-align: left; font-weight: 600; padding-right: 26px; } #menu tr:first-child th { font-size: 13px; color: #fff6eaaa; } #menu td { padding-right: 26px; white-space: nowrap; }
+  #menu kbd { display: inline-block; min-width: 12px; margin-right: 4px; padding: 1px 7px; border-radius: 6px; background: #fff6ea; color: #3a2a40; font: inherit; font-size: 13px; font-weight: 650; text-align: center; }
+  #menu .garage { display: grid; justify-items: center; gap: 18px; } #menu .wide { text-align: center; }
+  #menu .cars { display: grid; gap: 12px; grid-template-columns: repeat(5, 150px); justify-content: center; } @media (max-width: 860px) { #menu .cars { grid-template-columns: repeat(auto-fill, 150px); width: 86vw; } }
+  #menu .cars button { box-sizing: border-box; width: 150px; padding: 8px 12px 11px; border-radius: 14px; background: #fff6ea; color: #3a2a40; font-weight: 500; text-align: left; display: flex; flex-direction: column; }
+  #menu .cars button:hover { background: #fff; } #menu .cars img { width: 100%; height: 84px; object-fit: contain; } #menu .cars b { font-size: 15px; line-height: 1.25; } #menu .cars span { font-size: 12px; line-height: 1.3; margin-top: 2px; }
+  #menu .cars [aria-current], #menu .cars [aria-current]:hover { background: #ffd98a; }
+  #menu .maps { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; max-width: 1220px; }
+  @media (min-width: 900px) { #menu .maps { flex-wrap: nowrap; width: calc(100vw - 60px); } #menu .maps a { flex: 0 1 214px; min-width: 0; } }
+  @media (max-height: 720px) and (min-width: 861px) { #menu .cars { gap: 8px; } #menu .cars button { padding: 5px 12px 8px; } #menu .cars img { height: 66px; } #menu .garage { gap: 12px; } #menu .pages { padding: 12px 24px 16px; } }
+  #menu .maps a { box-sizing: border-box; width: 214px; height: 236px; padding: 16px; position: relative; border-radius: 16px; display: flex; flex-direction: column; color: #fff; text-decoration: none; text-shadow: 0 1px 6px #2b1c33cc, 0 0 2px #2b1c33; transition: transform .15s ease-out; }
+  #menu .maps a:hover { transform: translateY(-3px); } #menu .maps [aria-current] { box-shadow: 0 0 0 3px #fff6ea; }
+  #menu .maps b { font-size: 21px; line-height: 1.2; margin-top: auto; } #menu .maps span { line-height: 1.35; margin-top: 5px; min-height: 57px; } #menu .maps em { font-style: normal; font-size: 12px; font-weight: 650; min-height: 17px; margin-top: 6px; }
+  #menu .maps small { position: absolute; top: 12px; right: 12px; padding: 1px 8px; border-radius: 7px; background: #2b1c3399; text-shadow: none; font-size: 12px; font-weight: 650; }
+  #menu .maps i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; background: #2b1c3355; }
+  #menu .maps i.lit { background: #ffd23f; box-shadow: 0 0 18px 6px #ffd23faa; }
+  @media (max-width: 760px) {
+    #menu .tabs { padding-top: 14px; } #menu .left { width: min(340px, 86vw); }
+    #menu th, #menu td { padding-right: 12px; white-space: normal; } #menu td:nth-child(2) { white-space: nowrap; } #menu table { font-size: 13px; }
+    #title { left: 22px; right: 22px; } #title h1 { font-size: 28px; }
+    #gauges { left: 16px; bottom: 16px; gap: 6px; } #gauges svg { width: 56px; height: 56px; } #state { right: 16px; bottom: 18px; gap: 4px; } #state b { padding: 1px 7px; font-size: 12px; }
+    #help { left: 22px; right: 22px; bottom: 18px; } #note, .working #note { left: 22px; right: 22px; bottom: 92px; font-size: 15px; line-height: 1.4; } .working #note { bottom: calc(52% + 14px); }
+    #workshop { top: 48%; left: 0; width: 100%; padding-top: 14px; border-radius: 18px 18px 0 0; }
+  }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; background: #cdb9c4; color: #3a2a40; text-align: center; transition: opacity .7s; z-index: 5; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading b { font-size: 34px; line-height: 1.15; letter-spacing: -0.01em; } #loading p { margin: 0; max-width: 44ch; font-size: 15px; line-height: 1.45; }
+  #loading .road { position: relative; width: 240px; height: 58px; overflow: hidden; margin-bottom: 8px; } #loading svg { position: absolute; left: 92px; bottom: 6px; width: 56px; fill: #3a2a40; animation: bob .9s ease-in-out infinite alternate; }
+  #loading .road::after { content: ""; position: absolute; left: -48px; right: 0; bottom: 4px; height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, #3a2a40 0 30px, transparent 30px 48px); animation: roll 1s linear infinite; }
+  #loading.failed .road { display: none; } #loading button { font: inherit; font-weight: 650; border: 0; border-radius: 10px; margin-top: 12px; padding: 10px 22px; background: #3a2a40; color: #fff6ea; cursor: pointer; }
+  @keyframes bob { from { transform: translateY(0) rotate(-1.6deg); } to { transform: translateY(-2.5px) rotate(1.6deg); } }
+  @keyframes roll { to { transform: translateX(48px); } }
+  @media (prefers-reduced-motion: reduce) { #loading svg, #loading .road::after { animation: none; } #menu .maps a { transition: none; } }
 </style>
 </head>
 <body>
+<div id="loading" role="status">
+  <div class="road"><svg viewBox="-22 -30 44 30" aria-hidden="true"><path d="M-21 -7V-15L-12 -16L-7 -25H18L20 -15V-7Z"/><path d="M-6 -27H17V-29.5H-6Z"/><circle cx="-12" cy="-6" r="6"/><circle cx="12" cy="-6" r="6"/></svg></div>
+  <b>Ridgeline</b><p>Laying out the trail</p>
+</div>
+<script>
+  // Plain script, so it still speaks up when the game itself cannot start.
+  (() => {
+    const box = document.getElementById('loading');
+    const show = (what, why, again) => {
+      box.classList.remove('done'); box.classList.add('failed'); box.querySelector('b').textContent = what; box.querySelector('p').textContent = why;
+      if (again && !box.querySelector('button')) { const b = document.createElement('button'); b.textContent = 'Reload'; b.onclick = () => location.reload(); box.append(b); b.focus(); }
+    };
+    window.__stop = (what, why) => show(what, why, true);
+    let blind = false;
+    const fail = (why) => { if (!box.classList.contains('done') && !box.classList.contains('failed')) show('Ridgeline could not start', why, !blind); };
+    const NEEDS = 'It needs a browser that can draw with WebGPU or WebGL 2. The latest Chrome, Edge or Safari on a computer works best.';
+    // find out what this browser can draw with before the game trips over it
+    Promise.resolve(navigator.gpu && navigator.gpu.requestAdapter()).catch(() => null).then((gpu) => {
+      if (gpu) return;
+      if (!document.createElement('canvas').getContext('webgl2')) { blind = true; fail(NEEDS); }
+      else if (!box.classList.contains('failed')) box.querySelector('p').textContent = 'This browser has no WebGPU, so it takes longer to start and leaves out the grass. The latest Chrome, Edge or Safari shows all of it.';
+    });
+    const said = (m) => blind || /webgpu|webgl|adapter|context/i.test(m) ? NEEDS : 'Something went wrong while loading. Reloading the page usually helps.';
+    // a script that does not arrive says so on its own tag, which does not bubble
+    addEventListener('error', (e) => { if (e.target instanceof HTMLScriptElement) fail('Part of it did not arrive. Check the connection and reload the page.'); else if (e.message) fail(said(String(e.message))); }, true); addEventListener('unhandledrejection', (e) => fail(said(String(e.reason && e.reason.message || e.reason))));
+  })();
+</script>
+<noscript>Ridgeline is a game and needs JavaScript.</noscript>
 <div id="title" class="hud"><h1></h1><p></p></div>
-<div id="help" class="hud"><b>WASD</b> drive &ensp; <b>Space</b> handbrake &ensp; <b>Q</b> low range &ensp; <b>E</b> lock diffs &ensp; <b>F</b> winch &ensp; <b>T</b> time of day &ensp; <b>L</b> lights &ensp; <b>R</b> recover &ensp; <b>C</b> last checkpoint &ensp; <b>M</b> maps &ensp; <b>V</b> vehicles &ensp; <b>B</b> workshop &ensp; <b>drag</b> look</div>
+<div id="help" class="hud"><b>WASD</b> or a gamepad to drive &ensp; <b>Q</b> low range &ensp; <b>E</b> lock diffs &ensp; <b>F</b> winch &ensp; <b>R</b> recover &ensp; <b>V</b> vehicles &ensp; <b>B</b> workshop &ensp; <b>Esc</b> pause and all controls</div>
 <div id="compass" class="hud" aria-hidden="true"></div>
 <div id="next" class="hud"></div>
 <div id="gauges" class="hud"></div>
-<div id="state" class="hud"><b id="cable">winch</b><b id="lock">lock</b><b id="high">H</b><b id="low">L</b></div>
+<div id="state" class="hud"><b id="cable">winch</b><b id="lock">lock</b><b id="high">high</b><b id="low">low</b></div>
 <div id="note" class="hud" role="status"></div>
-<nav id="menu" aria-label="Maps and vehicles"><h2>Maps</h2><div id="maps"></div><h2>Vehicles</h2><div id="cars"></div><button id="modify" type="button">Modify this vehicle</button></nav>
+<nav id="menu" aria-label="Menu"></nav>
 <aside id="workshop" aria-label="Workshop"></aside>
 <script type="module" src="/src/main.ts"></script>
 </body>

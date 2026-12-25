@@ -14,7 +14,7 @@ export function buildFace(kit: Kit, paint: Paint) {
   const crown = (s: Soup) => slice(s, 0, steps(-0.42, 0.42, 4)).map((x, y, z) => [x, y > 1.16 ? y + 0.02 * (1 - (x / 0.6) ** 2) : y, z]);
   kit.add(drop(crown(onTop(panel(plan(0, NOSE + 0.012, HOOD_BACK, 0.06), { depth: 0.1, bevel: 0.046, segments: 4, back: true }), 1.108))), red);
   // Fixed side aprons below it.
-  kit.add(drop(onTop(panel(plan(-0.012, NOSE + 0.03, -0.6, 0.03), { depth: 0.12 }), 0.99)), red);
+  kit.add(drop(onTop(panel(plan(-0.012, NOSE + 0.03, -0.6, 0.03), { depth: 0.07 }), 1.04)), red); // ends above the wing's underside
   kit.add(drop(onTop(panel(plan(-0.018, NOSE + 0.04, -0.6, 0.03), { depth: 0.13, back: true }), 0.985)), dark);
   // Hinges on the cowl.
   for (const x of [-0.42, 0.42]) {

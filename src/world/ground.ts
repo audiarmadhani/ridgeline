@@ -1,15 +1,15 @@
-import { DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three/webgpu';
+import { Color, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three/webgpu';
 import { Fn, cameraPosition, dot, float, max, mix, normalize, reflect, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { map } from '../maps/current';
 import type { Surface } from '../maps/types';
 import { palette } from '../look/palette';
 import { skyTint } from '../look/skytint';
 import { sunNode } from '../look/lights';
-import { clamp01, noise } from './noise';
+import { clamp01, noise, smooth } from './noise';
 import { bilinear, dug, flatness, GRID, HALF, heightGrid, insideMap, SIZE, trailGrid, wadeAt, WATER_LEVEL } from './height';
 import { pressedNode } from './soft';
 
-const WATER = map.water?.level ?? 0;
+const WATER = map.water?.level ?? 0, WORN = map.worn === undefined ? null : new Color(map.worn), LAYERS = map.backdrop.layers;
 type N = any; // TSL's generated types fight composition; nodes are untyped at this boundary on purpose
 
 // Land: R height in metres, G signed distance to the trail, B the same without its sign, A standing water.
@@ -18,7 +18,7 @@ const land = new Float32Array(GRID * GRID * 4), cover = new Uint8Array(GRID * GR
 for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
   const x = i - HALF, z = j - HALF, k = j * GRID + i, at = { height: heightGrid[k], flat: flatness(x, z), trail: Math.abs(trailGrid[k]) };
   const c = map.cover(x, z, at);
-  const bare = dug.bare[k], mire = dug.mire[k], open = 1 - Math.max(bare, clamp01(mire * 6)); // grass that is left
+  const bare = dug.bare[k] * smooth(0.55, 0.75, at.flat), mire = dug.mire[k], open = 1 - Math.max(bare, clamp01(mire * 6)); // grass that is left
   softGrid[k] = mire > 0 ? Math.max(mire, map.soft(x, z, at) * open) : map.soft(x, z, at);
   land.set([at.height, trailGrid[k], at.trail, Math.max(dug.wet[k], map.wet?.(x, z, at) ?? 0)], k * 4);
   cover.set([clamp01(c.grass) * open * 255, clamp01(c.hue) * 255, Math.max(clamp01(c.dirt), bare) * 255, clamp01(c.rock) * (mire > 0 ? open : 1 - bare * 0.7) * 255], k * 4);
@@ -98,15 +98,21 @@ export const fieldColor = Fn(([xz, hue]: [N, N]) => {
   return b.mul(fine.mul(0.30).add(0.85));
 }) as unknown as (xz: N, hue: N) => N;
 
+/** Fronts of ledges are darker than their tops, on maps with a `worn` colour. */
+export const steepShade = (up: N): N => smoothstep(0.45, 0.93, up).mul(0.3).add(0.7);
+
 export const groundColor = Fn(([xz, y, n, pressed]: [N, N, N, N]) => {
   const c = groundCover(xz), l = landAt(xz).toVar() as N;
   const d = texture(noiseTex, xz.div(9)) as N, w = texture(noiseTex, xz.div(41)) as N, pebble = (texture(noiseTex, xz.div(2.3)) as N).a;
   const field = fieldColor(xz, c.g);
   const dirt = mix(palette.dirt.mul(0.92), palette.dirt.mul(1.10), d.b.mul(0.5).add(w.b.mul(0.5))).mul(smoothstep(0.68, 0.74, pebble).mul(0.10).add(1));
   // rock: two tones, plus bands that follow height on maps that want them
-  const band = (texture(noiseTex, vec2(y.div(23).add(w.g.mul(0.3)), 0.37)) as N).b.sub(0.5) as N;
-  const rock = mix(palette.rock, palette.rockWarm, smoothstep(0.35, 0.65, w.g)).mul(d.g.mul(0.10).add(0.95)).mul(band.mul(map.backdrop.strata * 0.45).add(1));
+  const band = (texture(noiseTex, vec2(y.div(23).add(w.g.mul(LAYERS ? 0.07 : 0.3)), 0.37)) as N).b.sub(0.5) as N;
+  let rock: N = mix(palette.rock, palette.rockWarm, smoothstep(0.35, 0.65, w.g)).mul(d.g.mul(0.10).add(0.95)).mul(band.mul(LAYERS ?? map.backdrop.strata * 0.45).add(1));
+  // thin dark seams between the layers and upright joints across them, on faces only
+  if (LAYERS) rock = rock.mul(smoothstep(0.05, 0.02, band.sub(0.14).abs()).add(smoothstep(0.03, 0.01, d.r.sub(0.62).abs()).mul(0.5)).min(1).mul(smoothstep(0.93, 0.78, n.y)).mul(LAYERS * 0.7).oneMinus());
   const edge = d.g.sub(0.5).mul(0.5) as N;
+  if (WORN) rock = mix(rock.mul(steepShade(n.y)), vec3(WORN.r, WORN.g, WORN.b).mul(d.b.mul(0.16).add(0.92)), smoothstep(0.42, 0.58, c.b.add(edge)).mul(smoothstep(0.72, 0.9, n.y)).mul(0.8)); // blown sand does not stay on a wall
   let col: N = mix(field, dirt, max(smoothstep(0.46, 0.54, c.b.add(edge)), trailWear(xz)));
   const above = y.sub(WATER) as N;
   if (map.water && !map.water.frozen && map.beach > 0) {

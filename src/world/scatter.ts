@@ -1,4 +1,4 @@
-import { Color, InstancedMesh, Matrix4, Object3D, Quaternion, Sphere, Vector3, type Frustum, type Scene } from 'three/webgpu';
+import { Color, InstancedMesh, Matrix4, Object3D, Quaternion, Sphere, Vector3, type Frustum, type OrthographicCamera, type Scene } from 'three/webgpu';
 import type { Model, RockModel } from '../flora';
 import { map, mapId } from '../maps/current';
 import { dress } from './dressing';
@@ -46,6 +46,8 @@ const reserved = [...stakes.map((s) => ({ x: s.x, z: s.z, r: 1.1 })), ...(map.fi
 const taken = (x: number, z: number, r: number) => inObstacle(x, z, r) || reserved.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + r) ** 2);
 /** Metres of view that shadows cover. */
 export const SHADOWS = 340;
+/** The cameras of the three shadow maps see layers from this one up, one each, besides the layer everything else is on. */
+export const SHADOW_LAYER = 10;
 
 /** Everything standing on the land. The map decides what goes where; this keeps it cheap to draw. */
 export function createScatter(scene: Scene) {
@@ -73,7 +75,7 @@ export function createScatter(scene: Scene) {
       if (opts.tilt) q.multiply(new Quaternion().setFromAxisAngle(new Vector3(rnd() - 0.5, 0, rnd() - 0.5).normalize(), rnd() * opts.tilt));
       const s = new Vector3(scale, scale, scale); if (opts.stretch) s.multiply(opts.stretch);
       // on a slope the foot goes down to the lowest ground under it, so nothing hangs in the air on the downhill side
-      const wide = opts.settle === false ? 0 : (kind.solid === 'trunk' ? (m.trunkRadius ?? 0.18) * 1.4 : kind.solid === 'rock' ? m.radius * 0.6 : 0) * scale, y = heightAt(x, z);
+      const wide = opts.settle === false ? 0 : (kind.solid === 'trunk' ? (m.trunkRadius ?? 0.18) * 2.2 : kind.solid === 'rock' ? m.radius * 0.6 : 0) * scale, y = heightAt(x, z);
       const fall = wide && y - Math.min(heightAt(x + wide, z), heightAt(x - wide, z), heightAt(x, z + wide), heightAt(x, z - wide)), drop = Math.min(wide * 1.2, m.height * s.y * 0.45, fall);
       if (kind.solid === 'rock' && opts.settle !== false && m.radius * scale < 1.3 && (fall > wide * 1.2 || flatness(x, z, 1) < 0.64)) return; // a loose stone would not stay on a wall
       const p = new Vector3(x, y - Math.max(0, drop) - (opts.sink ?? 0) * scale, z);
@@ -100,38 +102,121 @@ export function createScatter(scene: Scene) {
 
   const kinds = all.filter((k) => k.items.length).map((kind) => ({
     ...kind,
-    // one mesh per detail level, and a last one for things beyond the reach of shadows, which need no shadow pass
-    meshes: kind.models.map((m, mi) => [...m.lods, m.lods[m.lods.length - 1]].map((g, li, list) => {
-      const n = Math.max(1, kind.items.filter((i) => i.model === mi).length);
-      const mesh = new InstancedMesh(g, m.material, n);
-      mesh.setColorAt(0, new Color(1, 1, 1));
-      mesh.frustumCulled = false; mesh.castShadow = kind.shadows && li < list.length - 1; mesh.receiveShadow = true; mesh.count = 0;
-      scene.add(mesh);
-      return mesh;
-    })),
+    // one mesh per detail level
+    meshes: kind.models.map((m, mi) => m.lods.map((g) => stand(g, m, kind.items.filter((i) => i.model === mi).length))),
+    /**
+     * What each shadow map draws: by map, then model, then detail level. Only what falls into that map. The map around the truck and all stones
+     * keep the level that is seen; plants in the two wider maps are simpler.
+     */
+    casters: kind.shadows ? [0, 1, 2].map((map) => kind.models.map((m, mi) => m.lods.map((g, li) => kind.solid === 'rock' || !map || Math.min(m.lods.length - 1, map) === li ? stand(g, m, kind.items.filter((i) => i.model === mi).length, map) : null))) : [],
   }));
+  function stand(g: Model['lods'][number], m: Model, n: number, shadow = -1) {
+    const mesh = new InstancedMesh(g, m.material, Math.max(1, n));
+    mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.castShadow = shadow >= 0; mesh.receiveShadow = shadow < 0;
+    if (shadow < 0) mesh.setColorAt(0, new Color(1, 1, 1)); else mesh.layers.set(SHADOW_LAYER + shadow);
+    scene.add(mesh);
+    return mesh;
+  }
 
+  // Trees and bushes tall enough to swallow the camera, filed in squares. Whichever one it is inside of is not drawn.
+  interface Crown { item: Kind['items'][number]; x: number; z: number; y: number; h: number; r: number; wide: number; shape: number[] }
+  const crowns = new Map<number, Crown[]>(), SQUARE = 12, square = (x: number, z: number) => Math.floor(x / SQUARE) * 4096 + Math.floor(z / SQUARE);
+  /** How wide a plant is at ten heights, so that standing beside a trunk does not count as standing in the crown above it. */
+  function shapeOf(m: Model) {
+    const p = m.lods[0].getAttribute('position'), wide = new Array<number>(10).fill(0);
+    for (let i = 0; i < p.count; i++) { const k = Math.min(9, Math.max(0, Math.floor((p.getY(i) / m.height) * 10))); wide[k] = Math.max(wide[k], Math.hypot(p.getX(i), p.getZ(i))); }
+    return wide.map((_, i) => Math.max(wide[i], wide[i - 1] ?? 0, wide[i + 1] ?? 0)); // a long triangle has no corners halfway
+  }
+  const profiles = new Map<Model, number[]>();
+  for (const k of all) if (k.solid !== 'rock') for (const item of k.items) {
+    const m = k.models[item.model], e = item.matrix.elements, s = Math.hypot(e[4], e[5], e[6]), wide = Math.hypot(e[0], e[1], e[2]);
+    if (m.height * s < 1.5) continue;
+    if (!profiles.has(m)) profiles.set(m, shapeOf(m));
+    const c = { item, x: e[12], z: e[14], y: e[13], h: m.height * s, r: m.radius * wide, wide, shape: profiles.get(m)! }, n = Math.ceil(c.r / SQUARE);
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const key = square(c.x + i * SQUARE, c.z + j * SQUARE), list = crowns.get(key); if (list) list.push(c); else crowns.set(key, [c]); }
+  }
+  let hidden = new Set<unknown>();
+  const probeAt = new Vector3();
+  /** Finds the crowns around the camera and just in front of it. True when they are not the same as last time. */
+  function lookInside(eye: Vector3, toward?: Vector3) {
+    const now = new Set<unknown>();
+    const way = toward ? eye.distanceTo(toward) : 0;
+    for (let ahead = 0; ahead <= Math.min(12, way * 0.85); ahead += 1.5) {
+      probeAt.copy(eye); if (ahead) probeAt.lerp(toward!, ahead / way);
+      for (const c of crowns.get(square(probeAt.x, probeAt.z)) ?? []) {
+        if (ahead > 4.6 && c.h > 4.5) continue; // further on only low growth gives way: a tree there is part of the view
+        const t = (probeAt.y - c.y) / c.h;
+        // crowns narrow toward the top; one already hidden comes back a little later than it went, so it never flickers
+        if (t > -0.1 && t < 1.02 && Math.hypot(probeAt.x - c.x, probeAt.z - c.z) < Math.min(c.r * (1 - 0.7 * Math.max(0, t)), c.shape[Math.min(9, Math.max(0, Math.floor(t * 10)))] * c.wide + 0.4) * (hidden.has(c.item) ? 1.12 : 0.98)) now.add(c.item);
+      }
+    }
+    const same = now.size === hidden.size && [...now].every((i) => hidden.has(i));
+    hidden = now;
+    return !same;
+  }
+
+  const shapes = kinds.flatMap((k) => k.meshes.flatMap((lods) => lods.slice(0, -1).map((mesh) => [mesh, mesh.geometry, lods[lods.length - 1].geometry] as const)));
+  const seen = [new Matrix4(), new Matrix4(), new Matrix4()], bounds = [new Vector3(), new Vector3(), new Vector3()], at = new Vector3();
+  let fitted = false;
+  /** Uploads only the plants in use, out of room for all of them. */
+  function send(a: { itemSize: number; needsUpdate: boolean; clearUpdateRanges(): void; addUpdateRange(start: number, count: number): void }, n: number) {
+    if (!n) return;
+    a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true;
+  }
+  /** What stands beside the view may still throw its shadow into it. */
+  function reaches({ center, radius }: Sphere, frustum: Frustum) {
+    const e = seen[0].elements, far = Math.min(60, (1.6 * radius) / Math.max(0.2, e[6]));
+    probe.radius = radius;
+    for (let s = radius; s < far + radius; s += radius) { // down the light, one step at a time
+      const t = Math.min(s, far);
+      probe.center.set(center.x - e[2] * t, center.y - e[6] * t, center.z - e[10] * t);
+      if (frustum.intersectsSphere(probe)) return true;
+    }
+    return false;
+  }
   const last = new Vector3(1e9, 0, 0), lastDir = new Vector3(), dir = new Vector3(), probe = new Sphere();
   return {
+    /** How many plants stand aside for the camera right now. */
+    get hidden() { return hidden.size; },
     counts: () => kinds.map((k) => k.items.length),
     rocks: all.filter((k) => k.solid === 'rock').map((k) => ({ models: k.models as RockModel[], items: k.items.filter((i) => Math.abs(i.sphere.center.x) < HALF + 9 && Math.abs(i.sphere.center.z) < HALF + 9) })),
     trunks, logs, anchors, stakes: stakes.map((s) => new Vector3(s.x, heightAt(s.x, s.z) + 0.9, s.z)),
-    /** Re-sorts everything into detail levels. Skipped until the camera has moved or turned enough to matter. */
-    update(eye: Vector3, forward: Vector3, frustum: Frustum) {
-      if (last.distanceTo(eye) < 2 && lastDir.dot(forward) > 0.9995) return;
+    /** Draws everything in its simplest shape, for the reflection in the lake: ripples hide the difference, and shapes are most of its cost. */
+    simple(on: boolean) { for (const [mesh, own, far] of shapes) mesh.geometry = on ? far : own; },
+    resort() { last.x = 1e9; },
+    /** Small growth that nobody misses in a reflection. */
+    small: kinds.filter((k) => k.reach < 200).flatMap((k) => k.meshes.flat()),
+    /** The three shadow cameras as they stand this frame, so that each map draws only what falls into it. */
+    shadowsFrom(cameras: OrthographicCamera[], loose = false) {
+      if (cameras.length !== 3) return;
+      cameras.forEach((c, i) => { seen[i].copy(c.matrixWorldInverse); const m = loose ? 1e6 : [3, 8, 16][i]; bounds[i].set(c.right + m, c.top + m, 0); });
+      if (!fitted) { fitted = true; last.x = 1e9; }
+    },
+    /** Re-sorts everything into detail levels. Skipped until the camera has moved or turned enough to matter. Nothing may stand between the camera and `subject` close to the lens. */
+    update(eye: Vector3, forward: Vector3, frustum: Frustum, subject?: Vector3) {
+      if (!lookInside(eye, subject) && last.distanceTo(eye) < 2 && lastDir.dot(forward) > 0.9995) return;
       last.copy(eye); lastDir.copy(forward);
       for (const k of kinds) {
         for (const lods of k.meshes) for (const m of lods) m.count = 0;
+        for (const map of k.casters) for (const lods of map) for (const m of lods) if (m) m.count = 0;
         for (const it of k.items) {
           const d = dir.subVectors(it.sphere.center, eye).length();
           if (d > k.reach) continue;
           // keep a margin so shadows and reflections of things just out of view survive
           probe.center.copy(it.sphere.center); probe.radius = it.sphere.radius + (d < 160 ? 30 : 12);
-          if (!frustum.intersectsSphere(probe)) continue;
-          const lods = k.meshes[it.model], last = lods.length - 1, mesh = lods[d > SHADOWS ? last : Math.min(last - 1, d < k.near ? 0 : d < k.mid ? 1 : 2)];
-          mesh.setMatrixAt(mesh.count, it.matrix); mesh.setColorAt(mesh.count++, it.color);
+          const inView = frustum.intersectsSphere(probe);
+          if (!inView && (d > SHADOWS || !k.casters.length || !reaches(it.sphere, frustum))) continue;
+          const lods = k.meshes[it.model], level = Math.min(lods.length - 1, d < k.near ? 0 : d < k.mid ? 1 : 2);
+          if (inView && !hidden.has(it)) { const mesh = lods[level]; mesh.setMatrixAt(mesh.count, it.matrix); mesh.setColorAt(mesh.count++, it.color); }
+          if (d < SHADOWS) for (let i = 0; i < k.casters.length; i++) {
+            at.copy(it.sphere.center).applyMatrix4(seen[i]); const r = it.sphere.radius;
+            if (fitted && (Math.abs(at.x) > bounds[i].x + r || Math.abs(at.y) > bounds[i].y + r)) continue;
+            const m = k.casters[i][it.model], mesh = k.solid === 'rock' || !i ? m[level] : m[Math.min(m.length - 1, Math.max(1, i))];
+            mesh!.setMatrixAt(mesh!.count++, it.matrix);
+          }
         }
-        for (const lods of k.meshes) for (const m of lods) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
+        for (const lods of k.meshes) for (const m of lods) { m.visible = m.count > 0; send(m.instanceMatrix, m.count); send(m.instanceColor!, m.count); }
+        for (const map of k.casters) for (const lods of map) for (const m of lods) if (m) { m.visible = m.count > 0; send(m.instanceMatrix, m.count); }
       }
     },
   };

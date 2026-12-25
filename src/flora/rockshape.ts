@@ -16,10 +16,11 @@ export class RockShape {
   constructor(private stones: Stone[], private bevel: number, private crease: number) {}
 
   radiusAt(dir: Vector3) {
-    const l = Math.hypot(dir.x, dir.y, dir.z) || 1, x = dir.x / l, y = dir.y / l, z = dir.z / l;
+    const l = Math.sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z) || 1, x = dir.x / l, y = dir.y / l, z = dir.z / l;
     let rock = Infinity;
     for (const s of this.stones) {
-      let g = Math.hypot(x / s.hull.x, y / s.hull.y, z / s.hull.z);
+      const a = x / s.hull.x, b = y / s.hull.y, c = z / s.hull.z;
+      let g = Math.sqrt(a * a + b * b + c * c);
       for (const { n, d } of s.planes) g = smax(g, (n.x * x + n.y * y + n.z * z) / d, this.bevel);
       rock = rock === Infinity ? g : -smax(-rock, -g, this.crease);
     }

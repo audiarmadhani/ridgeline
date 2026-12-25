@@ -10,6 +10,16 @@ import type { Kind, ScatterKit } from './scatter';
 
 const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), at = new Vector3();
 const ROCK = new Color(map.palette.rock).lerp(new Color(map.palette.rockWarm), 0.4);
+/** What has settled on the treads of old stairs: snow, blown sand, or moss in the greenest colour the fields have. */
+const SETTLED = (() => {
+  const { fieldA, fieldB, fieldC } = map.palette, green = (h: number) => ((h >> 8) & 255) - (h >> 16);
+  return new Color(map.field === 'snow' ? 0xf4f9ff : map.field === 'sand' ? map.worn ?? fieldA : [fieldA, fieldB, fieldC].sort((a, b) => green(b) - green(a))[0]);
+})();
+/** Snow and sand lie thick on them, moss only tints the stone. */
+const COVERED = map.field === 'grass' ? 0.35 : 1;
+/** Height of the blocks. Their tops are what wheels stand on, so they only reach down. */
+const THICK = 0.15;
+const FRONT = ROCK.clone().multiplyScalar(0.42), TREAD = ROCK.clone().lerp(new Color(1, 1, 1), 0.12);
 
 /** Builds everything the obstacles need above the ground: bridges, logs, treads, stones and winch posts. */
 export function dress(scene: Scene, kit: ScatterKit, kinds: Kind[]) {
@@ -89,12 +99,16 @@ export function dress(scene: Scene, kit: ScatterKit, kinds: Kind[]) {
     }
     // sills in both banks
     for (const s of [-1, 1]) parts.add(beam([-b - 0.25, f.line(s * (o.a + 0.3)) - 0.42, -s * (o.a + 0.3)], [b + 0.25, f.line(s * (o.a + 0.3)) - 0.42, -s * (o.a + 0.3)], 0.42, 0.5, 0.04), { color: wood.dark });
-    if (o.rail) {
-      const n = Math.max(2, Math.round((2 * o.a + 1) / 2.2)), V = b + 0.1;
+    // ropes the map hangs itself: their posts still stop a truck, at the height of the deck so nobody below meets them
+    if (o.rail === 'own') for (const s of [-1, 1]) for (let i = 0, n = Math.max(2, Math.round((2 * o.a + 1) / 1.9)); i <= n; i++) {
+      const u = -o.a - 0.5 + ((2 * o.a + 1) * i) / n, w = world(o, u, s * (b + 0.12)); kit.post(w.x, w.z, 0.07, false, f.line(u) - 0.5);
+    }
+    if (o.rail === true) {
+      const n = Math.max(2, Math.round((2 * o.a + 1) / 2.2));
       for (const s of [-1, 1]) {
         const heads: P3[] = [];
         for (let i = 0; i <= n; i++) {
-          const u = -o.a - 0.5 + ((2 * o.a + 1) * i) / n, y = f.line(u), end = i === 0 || i === n, tall = end ? 1.35 : 1.05;
+          const u = -o.a - 0.5 + ((2 * o.a + 1) * i) / n, y = f.line(u), end = i === 0 || i === n, tall = end ? 1.35 : 1.05, V = b + (end ? 0.5 : 0.1); // the ends stand wider, to lead a truck in
           parts.add(bar([s * V, y - 0.5, -u], [s * (V + 0.02) + jit(0.03), y + tall, -u + jit(0.03)], end ? 0.095 : 0.062, 8), { color: shade(end ? wood.beam : wood.bark) });
           const w = world(o, u, s * V); kit.post(w.x, w.z, end ? 0.09 : 0.06, false, y - 0.5);
           heads.push([s * V, y + tall - 0.1, -u]);
@@ -114,10 +128,14 @@ export function dress(scene: Scene, kit: ScatterKit, kinds: Kind[]) {
     const parts = new Kit(), ground = (u: number) => { const p = world(o, u, 0); return heightAt(p.x, p.z); };
     for (let i = 0; i < o.count; i++) {
       const u = -o.a + (i + 0.5) * o.tread, h = o.tread / 2, lo = ground(u - h), hi = ground(u + h), rise = Math.max(-RISE, Math.min(RISE, hi - lo));
-      const y0 = lo + Math.max(0, rise) + 0.04, y1 = hi + Math.max(0, -rise) + 0.04, cuts = 2 + Math.floor(next() * 2), T = 0.62;
-      for (let k = 0, v = -o.b; k < cuts; k++) {
-        const w = k === cuts - 1 ? o.b - v : ((2 * o.b) / cuts) * range(0.8, 1.2), mid = v + w / 2, off = jit(0.05);
-        parts.add(beam([mid, y0 - T / 2, -(u - h) + off], [mid, y1 - T / 2, -(u + h) + 0.03 + off], w - 0.04, T, 0.06), { color: shade(ROCK.getHex(), 0.09) });
+      const y0 = lo + Math.max(0, rise) + 0.04, y1 = hi + Math.max(0, -rise) + 0.04, T = 0.62, widths = Array.from({ length: 2 + Math.floor(next() * 3) }, () => range(0.5, 1.5)), all = widths.reduce((a, w) => a + w);
+      // every tread is laid from heavy blocks of its own sizes, their edges out of line, on a dark footing that shows in the joints and under their fronts
+      const from = -o.b - range(0, 0.34), wide = o.b + range(0, 0.34) - from;
+      let v = from;
+      for (const share of widths) {
+        const w = (share / all) * wide, mid = v + w / 2, out = range(-0.05, 0.13), low = range(0, 0.028), a = -(u - h) + out, z = -(u + h) - 0.05;
+        parts.add(beam([mid, y0 - THICK - T / 2 + 0.04 - low, a - 0.05], [mid, y1 - THICK - T / 2 + 0.04 - low, z], w - 0.09, T, 0.05), { color: shade(FRONT.getHex(), 0.12) });
+        parts.add(beam([mid, y0 - THICK / 2 - low, a], [mid, y1 - THICK / 2 - low, z], w - 0.03, THICK, 0.045), { color: shade(TREAD.clone().lerp(SETTLED, (next() < 0.45 ? range(0.6, 0.85) : range(0.1, 0.35)) * COVERED).getHex(), 0.12) });
         v += w;
       }
     }

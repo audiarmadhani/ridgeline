@@ -5,7 +5,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 page.on('console', (m) => m.type() === 'error' && console.log('[error]', m.text().slice(0, 600)));
-await page.goto(`http://localhost:5317/?map=${map}&car=${car}&dpr=1`);
+await page.goto(`http://localhost:5317/?map=${map}&car=${car}&dpr=1`, { timeout: 200000 });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 const shot = async (n, wait = 2500) => { await page.waitForTimeout(wait); await page.screenshot({ path: `shots/ws-${car}-${n}.png` }); };
 const tap = async (...keys) => { for (const k of keys) { await page.keyboard.press(k); await page.waitForTimeout(120); } };

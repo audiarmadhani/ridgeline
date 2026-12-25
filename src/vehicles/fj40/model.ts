@@ -12,6 +12,7 @@ const pillar = (y: number): [number, number, number] => [cabin(Math.min(y, EAVE)
 
 const mounts: Mounts = {
   front: { z: NOSE - 0.025, y: 0.59, half: 0.82 },
+  spots: [0.58, 0.652, NOSE - 0.115],
   rear: { z: TAIL, y: 0.6, half: 0.79 },
   roof: { y: 1.935, front: -0.36, rear: 1.82, half: 0.735 },
   snorkel: [[0.8, 1.02, -0.98], [0.882, 1.022, -0.98], [0.885, 1.06, -0.76], pillar(1.33), pillar(1.6), pillar(2.03)],

@@ -6,7 +6,8 @@ import { heightAt } from '../world/height';
 
 const KEY = 'ridgeline.finds', NEAR = 4.6;
 type Found = Record<string, number[]>;
-export const foundIn = (id: string): number[] => { try { return (JSON.parse(localStorage.getItem(KEY) ?? '{}') as Found)[id] ?? []; } catch { return []; } };
+const all = (): Found => { try { const f = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return f && typeof f === 'object' && !Array.isArray(f) ? f : {}; } catch { return {}; } };
+export const foundIn = (id: string): number[] => { const f = all()[id]; return Array.isArray(f) ? [...new Set(f)].filter((i) => Number.isInteger(i) && i >= 0 && i < 20) : []; };
 
 /** A supply crate with a rolled tarp and a storm lantern on top. */
 function crateModel() {
@@ -59,10 +60,10 @@ export function createFinds(scene: Scene, say: (text: string, seconds?: number) 
       for (const f of list) {
         if (have.has(f.i)) continue;
         f.beacon.position.y = 2.1 + Math.sin(clock * 2 + f.i) * 0.12;
-        const d = Math.hypot(f.x - p.x, f.z - p.z); f.beacon.scale.setScalar(MathUtils.clamp(d / 22, 1, 3));
-        if (d > NEAR) continue;
+        const d = Math.hypot(f.x - p.x, f.z - p.z, heightAt(f.x, f.z) - p.y); f.beacon.scale.setScalar(MathUtils.clamp(d / 22, 1, 3));
+        if (!(d <= NEAR)) continue;
         have.add(f.i); f.beacon.visible = false; (f.lamp.material as MeshBasicNodeMaterial).color.copy(out);
-        try { const all = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Found; all[map.id] = [...have]; localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* private window */ }
+        try { localStorage.setItem(KEY, JSON.stringify({ ...all(), [map.id]: [...have] })); } catch { /* private window */ }
         say(have.size === list.length ? `${f.name}. That was the last crate here` : `${f.name}. Crate ${have.size} of ${list.length}`, 5);
       }
     },

@@ -175,7 +175,8 @@ function bed(kit: Kit) {
   for (const [a, b] of [[z0, R - n - 0.03], [R + n + 0.03, z1]]) kit.both(onTop(panel(rect(0.66, a, 0.72, b), { depth: 0.012, bevel: 0.01 }), FLOOR), inner);
   for (const z of [0.55, 0.95, 2.25, 2.62]) kit.add(box(1.76, 0.06, 0.07, 0.01).move(0, FLOOR - 0.07, z), dark);
   // Inner walls, headboard and rail caps with stake pockets.
-  kit.both(onSide(panel(rect(z0 - 0.02, FLOOR - 0.03, z1 + 0.03, BELT - 0.012), { depth: 0.03 }).flip().map((u, v, d) => [u, v, -d]).flip(), X + 0.03).flip(), inner);
+  const wall: P2[] = [[z0 - 0.02, FLOOR - 0.03], ...arch(R, 0.02, FLOOR - 0.03), [z1 + 0.03, FLOOR - 0.03], [z1 + 0.03, BELT - 0.012], [z0 - 0.02, BELT - 0.012]]; // open over the wheels
+  kit.both(onSide(panel(wall, { depth: 0.03 }).flip().map((u, v, d) => [u, v, -d]).flip(), X + 0.03).flip(), inner);
   kit.both(box(0.03, 0.035, z1 - z0, 0.008).move(X - 0.004, 1.17, (z0 + z1) / 2), inner);
   for (const z of [0.52, 1.02, 2.2, 2.6]) kit.both(box(0.022, 0.4, 0.05, 0.007).move(X - 0.002, 1.15, z), inner);
   kit.both(box(0.085, 0.03, TAIL - 0.055 - BED, 0.01).move(0.875, BELT - 0.012, (TAIL - 0.055 + BED) / 2), skin);

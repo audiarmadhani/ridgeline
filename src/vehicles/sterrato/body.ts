@@ -87,7 +87,7 @@ export function buildBody(kit: Kit, { main, second }: Paint) {
   const line = { color: 0x1d1a20 };
   kit.both(skin(sheet(rect(-2.0, QR - 0.003, SCUTTLE, QR + 0.003)), 0.001), line);
   kit.both(skinTop(sheet(strip([0, -2.1], [TOP, -2.0], 0.006)), 0.0014), line);
-  kit.both(skin(sheet([[-0.7, 0.02], [-0.625, QB], [0.6, QB], [0.6, 0.02]], [], 0.012, true), -0.048, true), col.dark); // door lining
+  kit.both(skin(sheet([[-0.74, 0.02], [-0.665, QB], [0.6, QB], [0.6, 0.02]], [], 0.012, true), -0.048, true), col.dark); // door lining
 
   lamps(kit);
   glasshouse(kit);
@@ -226,7 +226,7 @@ function furniture(kit: Kit, paint: { color: number; gloss: number }) {
 function inside(kit: Kit, second: number) {
   const lift = (p: P2[]): P2[] => p.map(([z, y]) => [z, Math.max(y, 0.285)]);
   // Wheel houses, floor and sills as one block across the car ...
-  const tub: P2[] = [[-1.86, 0.3], ...lift(arch(-AXLE, 0.525)), ...lift(arch(AXLE, 0.525)), [1.95, 0.32], [1.95, 0.8], [1.6, 0.86], [1.31, 0.9], [0.62, 0.9], [0.62, 0.42], [-0.6, 0.42], [-0.6, 0.78], [-0.95, 0.84], [-1.31, 0.892], [-1.6, 0.77], [-1.86, 0.67]];
+  const tub: P2[] = [[-1.86, 0.3], ...lift(arch(-AXLE, 0.505)), ...lift(arch(AXLE, 0.525)), [1.95, 0.32], [1.95, 0.8], [1.6, 0.86], [1.31, 0.9], [0.62, 0.9], [0.62, 0.42], [-0.6, 0.42], [-0.6, 0.78], [-0.95, 0.84], [-1.31, 0.892], [-1.6, 0.8], [-1.86, 0.67]];
   kit.add(onSide(panel(tub, { depth: 1.66, back: true }), -0.83), col.dark);
   // ... and a narrower one between the wheels.
   const spine: P2[] = [[-1.9, 0.285], [1.86, 0.285], [2, 0.4], [2, 0.8], [1.31, 0.9], [0.62, 0.9], [0.62, 0.41], [-0.6, 0.41], [-0.6, 0.88], [-1.31, 0.87], [-1.6, 0.79], [-1.9, 0.7]];
@@ -258,5 +258,5 @@ function inside(kit: Kit, second: number) {
   const wheel = (s: Soup) => s.rotX(-0.4).move(-0.35, 0.9, -0.37);
   kit.add(wheel(tube(circle(0.165, 18).map(([a, b]): P3 => [a, Math.max(b, -0.135), 0]), 0.014, 6, [0, 0, 1], true)), { color: 0x201d25, crease: 60 });
   kit.add(wheel(box(0.31, 0.045, 0.02, 0.006)), col.dark);
-  kit.add(wheel(rod(0.045, 0.03, 12)), col.dark);
+  kit.add(wheel(rod(0.045, 0.03, 12).add(rod(0.024, 0.2, 6).move(0, 0, -0.2))), col.dark);
 }

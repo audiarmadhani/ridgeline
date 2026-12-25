@@ -5,7 +5,8 @@ import { bend, box, circle, Kit, lathe, onRear, onSide, panel, poly, rect, rod, 
 const DECK = EAVE + 0.205; // top of the rack slats
 const X = 0.68, Z0 = -0.5, Z1 = 2.02;
 
-export function buildRack(kit: Kit) {
+/** The rack. Its own lamps make way for a lamp rail from the workshop. */
+export function buildRack(kit: Kit, lamps = true) {
   const black = { color: 0x24212a, crease: 60 };
   // Feet on the gutter.
   for (const z of [-0.3, 0.35, 1.0, 1.65]) {
@@ -24,7 +25,7 @@ export function buildRack(kit: Kit) {
   for (const z of [-0.38, 0.1, 0.58, 1.06, 1.54, 1.9]) kit.both(tube([[X, DECK - 0.02, z], [X + 0.012, DECK + 0.115, z]], 0.011, 6), black);
   for (const x of [-0.55, -0.18, 0.18, 0.55]) for (const [z, o] of [[Z0, -0.012], [Z1, 0.012]]) kit.add(tube([[x, DECK - 0.02, z], [x, DECK + 0.115, z + o]], 0.011, 6), black);
   // Lamps along the front, wearing yellow covers.
-  for (const x of [-0.48, -0.16, 0.16, 0.48]) {
+  if (lamps) for (const x of [-0.48, -0.16, 0.16, 0.48]) {
     const at = (s: Soup) => s.map((a, b, d) => [a + x, b + DECK + 0.075, Z0 - 0.045 - d], true);
     kit.add(at(lathe([[0, -0.05], [0.045, -0.045], [0.08, -0.005], [0.084, 0.02], [0.077, 0.03]], 18)), { color: colors.dark, crease: 60 });
     kit.add(at(lathe([[0.078, 0.025], [0.066, 0.037], [0.033, 0.045], [0, 0.047]], 18)), { color: hex.leafYellow, gloss: 0.5, crease: 60 });

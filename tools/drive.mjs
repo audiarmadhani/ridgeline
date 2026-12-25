@@ -8,7 +8,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 page.on('console', (m) => m.type() === 'error' && console.log('[error]', m.text().slice(0, 600)));
-await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${s.map ?? 'valley'}&car=${s.car ?? 'wagon'}&dpr=1&chase=1&at=${s.at ? s.at.join(',') : ''}`.replace(/&at=$/, ''));
+await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${s.map ?? 'valley'}&car=${s.car ?? 'wagon'}&dpr=1&chase=1&at=${s.at ? s.at.join(',') : ''}`.replace(/&at=$/, ''), { timeout: 200000 });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 await page.evaluate((s) => { const g = window.__game, v = g.driver.vehicle; g.stop(); g.follow(); v.lowRange = !!s.low; v.locked = !!s.locked; if (s.at) v.place(...s.at); if (s.cam) g.chase.aim(...s.cam); }, s);
 let time = 0, n = 0;

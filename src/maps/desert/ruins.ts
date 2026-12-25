@@ -79,13 +79,16 @@ export function createCourt(ground: (x: number, z: number) => number) {
   return { mesh, feet };
 }
 
-/** A square watchtower of mud brick, leaning in as it rises, with a broken crown. */
-export function createWatchtower(seed: number, height: number): Mesh {
+/** A square watchtower of mud brick, leaning in as it rises, with a broken crown. Its footing goes `foot` metres down, for one that stands on a rim. */
+export function createWatchtower(seed: number, height: number, foot = 4): Mesh {
   const kit = new Kit(), d = dice(seed), w = 2.1, t = 1.45;
-  kit.add(spin([[(w + 0.25) * Math.SQRT2, -4], [(w + 0.2) * Math.SQRT2, 0.7], [w * Math.SQRT2, 0.8], [t * Math.SQRT2, height], [0, height]], 4, Math.PI / 4), { color: PALE, crease: 30 });
+  kit.add(spin([[w * Math.SQRT2, 0.5], [w * Math.SQRT2, 0.8], [t * Math.SQRT2, height], [0, height]], 4, Math.PI / 4), { color: PALE, crease: 30 });
   kit.add(box(2 * t + 0.45, 0.35, 2 * t + 0.45, 0.06).move(0, height - 1.1, 0), { color: TRIM });
   for (const [x, z] of [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]) if (d.next() < 0.8) kit.add(box(0.72, d.range(0.7, 1.15), 0.72, 0.06).move(x * (t - 0.32), height + 0.35, z * (t - 0.32)), { color: d.shade(PALE, 0.06) });
   for (let i = 0; i < 4; i++) { const y = height * (i % 2 ? 0.42 : 0.66), at = w + (t - w) * (y / height); kit.add(box(0.55, 1.05, 0.3, 0.03).move(0, y, at - 0.08).rotY((i * Math.PI) / 2), { color: 0x7a4438 }); }
+  // the footing: courses of darker stone, each a little wider than the one above, under a pale ledge
+  kit.add(box(2 * w + 0.62, 0.26, 2 * w + 0.62, 0.05).move(0, 0.72, 0), { color: TRIM });
+  for (let top = 0.62, r = w + 0.16; top > -foot;) { const h = d.range(1.0, 1.5), wide = r + d.range(0.08, 0.16); kit.add(box(2 * wide, h, 2 * wide, 0.09).move(0, top - h / 2, 0), { color: d.shade(SHADE, 0.08) }); top -= h - 0.02; r = wide; }
   const mesh = solid(kit); mesh.name = 'watchtower';
   return mesh;
 }

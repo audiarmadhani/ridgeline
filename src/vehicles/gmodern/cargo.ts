@@ -9,9 +9,9 @@ const DECK = ROOF + 0.085; // top of the platform
 const X = 0.7, Z0 = -0.4, Z1 = 2.08;
 const black = { color: 0x24222a }, strap = { color: 0x3a363e }, orange = { color: 0xdd6f2a }, metal = { color: 0xb9bac2, gloss: 0.5 }, steel = { color: colors.steel };
 
-export function buildRoof(kit: Kit) {
+export function buildRoof(kit: Kit, fitted: Setup) {
   platform(kit);
-  lightBar(kit);
+  if (!['roof', 'bar', 'all'].includes(fitted.lamps)) lightBar(kit); // the workshop's lamps take its place
   boards(kit);
   cases(kit);
   bags(kit);

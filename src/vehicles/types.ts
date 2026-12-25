@@ -80,6 +80,9 @@ export interface Mounts {
   /** The body's face behind the bumper: its z, the height of the middle of a bumper beam, and half the body's width there. */
   front: { z: number; y: number; half: number };
   rear: { z: number; y: number; half: number };
+  /** Where the right-hand driving lamp stands on the vehicle's own front bumper: the middle of its foot. The strap under it reaches 6 cm back.
+   * Leave it out if a lamp fits 6 cm above and 18 cm ahead of `front`. */
+  spots?: P3;
   /** The flat roof a rack can stand on: height of its top surface, front and rear edge (z), half width. For a truck this is the cab. */
   roof: { y: number; front: number; rear: number; half: number };
   /** Way of a snorkel on the right: out of the wing's side, back to the windscreen pillar, up along it, ending 5 to 10 cm above the roof. */
@@ -99,8 +102,8 @@ export interface Parts {
   /** The bumpers it came with, each with whatever hangs from it. The workshop swaps them. */
   bumperFront(kit: Kit): void;
   bumperRear(kit: Kit): void;
-  /** Its own rack and luggage above the roof, if it has any. The workshop swaps it. */
-  roof?(kit: Kit): void;
+  /** Its own rack and luggage above the roof, if it has any. The workshop swaps it. Keep the first 0.2 m free when `fitted.lamps` puts lamps on the roof. */
+  roof?(kit: Kit, fitted: Setup): void;
   /** Its other removable gear: cans, spades, ladders on the sides, load in the bed. Can be taken off. Leave out what `fitted` replaces: with
    * `fitted.awning` your own awning on the left gutter, with `fitted.can` whatever sits at `mounts.tail`. */
   gear?(kit: Kit, fitted: Setup): void;

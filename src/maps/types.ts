@@ -41,8 +41,8 @@ export type Obstacle = { x: number; z: number; turn?: number; /** Shown when the
   | { kind: 'pool'; length: number; width: number; depth: number; posts?: boolean }
   /** A gully cut across the way, `length` from lip to lip, `width` the reach of the cut to both sides together, `depth` its floor. No bridge by itself. Its ends run out gently, so a truck that falls in can drive out. */
   | { kind: 'gully'; length: number; width: number; depth: number }
-  /** A bridge from lip to lip, over a gully or the map's own gorge. planks: full deck. beams: two narrow tracks to line up with. logs: rolling corduroy of round logs. `width` 2.6 to 3.6, `rail` adds posts and rope, `sag` metres it hangs in the middle, `rise` lifts the ends above the land. */
-  | { kind: 'bridge'; deck: 'planks' | 'beams' | 'logs'; length: number; width?: number; rail?: boolean; sag?: number; rise?: number }
+  /** A bridge from lip to lip, over a gully or the map's own gorge. planks: full deck. beams: two narrow tracks to line up with. logs: rolling corduroy of round logs. `width` 2.6 to 3.6, `rail` adds posts and rope, or with 'own' only makes the edges solid because the map hangs its own ropes there; `sag` metres it hangs in the middle, `rise` lifts the ends above the land. */
+  | { kind: 'bridge'; deck: 'planks' | 'beams' | 'logs'; length: number; width?: number; rail?: boolean | 'own'; sag?: number; rise?: number }
   /** Round logs lying across the way, one after the other. */
   | { kind: 'logs'; count: number; spacing: number; radius: number; width: number }
   /** Big holes left and right in turn, so the truck teeters on two wheels. height 0.2 to 0.45, wave 5 to 7 m. */
@@ -64,6 +64,11 @@ export interface MapDef {
   blurb: string;
   palette: Record<PaletteKey, number>;
 
+  /** On bare rock, `dirt` cover shows as this colour: sand dusted and polished by tyres, so a way over slickrock can be read. Steep rock then darkens too. */
+  worn?: number;
+  /** Colour of the water in a `pool`. Left out, it is brown from the `dirt` around it. */
+  pool?: number;
+
   /** Direction from the ground to the sun; need not be normalised. */
   sun: [number, number, number];
   sunIntensity: number;
@@ -71,6 +76,8 @@ export interface MapDef {
   /** 0..1. How far ground normals lean toward a low sun so flat fields still glow. High sun wants about 0.1. */
   sunLean: number;
 
+  /** How bright the headlights are, against 1. White ground needs less. */
+  beams?: number;
   /** Changes to the shared dusk and night (T cycles through them). The palette above is the day. */
   times?: { dusk?: Partial<TimeOfDay>; night?: Partial<TimeOfDay> };
 
@@ -123,5 +130,5 @@ export interface MapDef {
   /** Blade height range in metres, and a colour the blades lean to by `tint` 0..1. */
   grass: { short: number; tall: number; color?: number; tint?: number };
   /** Far mountains: rock takes over from field above `rock` metres, `peak` colour above `peak`; `strata` 0..1 draws bands. */
-  backdrop: { rock: number; peak: number; strata: number };
+  backdrop: { rock: number; peak: number; strata: number; /** 0..1. Layers and joints in the bare rock of the playable land itself; from `strata` when left out. */ layers?: number };
 }

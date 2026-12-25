@@ -17,6 +17,8 @@ export interface Leaves {
   loose: number;
   /** Length over width. 1 is round. */
   long?: number;
+  /** Leaves with a stem and a tip that hangs down, instead of discs. As many triangles and as much area, so a crown stays as dense. */
+  pointed?: boolean;
   /** Body inside each clump that closes the gaps between leaves. `tone` below 1 keeps it in the shade of its leaves. */
   body: { rings: number; sides: number; size: number; tone: number };
 }
@@ -76,8 +78,8 @@ export function crown(m: Mesher, clumps: Clump[], leaves: Leaves, shade: Shade, 
       const nn = soft(dir, p).clone(), c = paint(light(dir, p) + step, 1 + vary).clone(), s = leaves.size * big, long = leaves.long ?? 1;
       const sides = leaves.sides[0] + (tries % (leaves.sides[1] - leaves.sides[0] + 1)), ids: number[] = [];
       for (let j = 0; j < sides; j++) {
-        const an = ((j + 0.5) / sides) * Math.PI * 2;
-        q.copy(p).addScaledVector(along, Math.cos(an) * s * long).addScaledVector(across, (Math.sin(an) * s) / long);
+        const an = ((j + (leaves.pointed ? 0 : 0.5)) / sides) * Math.PI * 2, up = leaves.pointed ? 0.3 * Math.sin(an) ** 2 : 0; // widest above the middle
+        q.copy(p).addScaledVector(along, (Math.cos(an) - up) * s * long).addScaledVector(across, (Math.sin(an) * s) / long);
         ids.push(m.vertex(q, nn, c, { leaf: 1, sway: 0, flutter: 0.03, phase }));
       }
       for (let j = 1; j + 1 < sides; j++) m.tri(ids[0], ids[j], ids[j + 1]);

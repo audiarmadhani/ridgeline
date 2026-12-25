@@ -41,7 +41,7 @@ function flanks(kit: Kit) {
 
   // Flares, deep enough to line the wells: a flat face with a lip and bolt heads.
   for (const c of [-AXLE, AXLE]) {
-    const inner = arch(c, -0.004, 0.55), outer = arch(c, 0.07, 0.55);
+    const inner = arch(c, -0.004, 0.55), outer = arch(c, 0.07, 0.55, 1.06);
     kit.both(onSide(panel([...outer, ...inner.slice().reverse()], { depth: 0.4, bevel: 0.02, segments: 3, back: true }), FLARE - 0.4), trim);
     const mid = arch(c, 0.036, 0.6), n = mid.length;
     for (const [z, y] of [mid[0], [(mid[0][0] * 2 + mid[1][0]) / 3, (mid[0][1] * 2 + mid[1][1]) / 3], [(mid[0][0] + mid[1][0] * 2) / 3, (mid[0][1] + mid[1][1] * 2) / 3], [c - 0.2, 1.096], [c, 1.096], [c + 0.2, 1.096],
@@ -237,11 +237,11 @@ function interior(kit: Kit) {
   kit.add(box(0.32, 0.135, 0.004, 0.001).move(0.02, 1.4, -0.424), { color: 0x47788c });
   kit.add(box(0.32, 0.12, 0.05, 0.015).move(-0.39, 1.38, -0.47), dash);
   const ring: P3[] = circle(0.185, 22).map(([a, b]) => [a, b, 0]);
-  kit.add(tube(ring, 0.0145, 6, [0, 0, 1], true).add(box(0.35, 0.045, 0.02, 0.008), box(0.045, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.052, 0.03, 12)).rotX(-0.42).move(-0.39, 1.38, -0.27), { color: 0x16141a });
+  kit.add(tube(ring, 0.0145, 6, [0, 0, 1], true).add(box(0.35, 0.045, 0.02, 0.008), box(0.045, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.052, 0.03, 12), rod(0.022, 0.24, 6).move(0, 0, -0.24)).rotX(-0.42).move(-0.39, 1.38, -0.27), { color: 0x16141a });
   const cage: P3[] = [[-0.7, 1.15, 0.62], [-0.655, 1.735, 0.62], [0.655, 1.735, 0.62], [0.7, 1.15, 0.62]];
   kit.add(tube(cage, 0.03, 8), dash);
   kit.both(tube([[0.655, 1.735, 0.62], [0.63, 1.72, 1.3], [0.68, 1.2, 1.75]], 0.028, 8), dash);
-  kit.add(onScreen(box(0.22, 0.06, 0.02, 0.008).move(0, 1.69, -0.1)), dash);
+  kit.add(onScreen(box(0.22, 0.06, 0.02, 0.008).move(0, 1.69, -0.1).add(box(0.014, 0.014, 0.1, 0.002).move(0, 1.69, -0.055))), dash);
   // Rucksacks behind the bench.
   kit.add(box(0.44, 0.3, 0.34, 0.07).rotY(0.12).move(-0.32, 1.26, 1.62), { color: 0x4d7a72 });
   kit.add(box(0.5, 0.24, 0.36, 0.05).move(0.3, 1.23, 1.62), { color: 0xc39c68 });

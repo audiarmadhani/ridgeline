@@ -11,6 +11,7 @@ const pillar = (y: number): [number, number, number] => [cabinHalf(y) + 0.04, y,
 const mounts: Mounts = {
   front: { z: NOSE, y: 0.69, half: WING - 0.01 },
   rear: { z: TAIL, y: 0.59, half: HALF },
+  spots: [0.5, 0.795, -2.09],
   roof: { y: ROOF, front: screenZ(EAVE) + 0.03, rear: 1.84, half: 0.7 },
   snorkel: [[WING, 1.183, -0.98], [WING + 0.065, 1.187, -0.98], [WING + 0.05, 1.24, -0.8], pillar(1.4), pillar(1.62), pillar(1.94)],
   gutter: { x: cabinHalf(EAVE) + 0.022, y: EAVE + 0.01, front: -0.36, rear: 1.8 },

@@ -74,11 +74,11 @@ const jungle: MapDef = {
     const fx = x - FALL_HILL[0], fz = z - FALL_HILL[1], fr = fx * fx + fz * fz;
     // walls show dark wet rock in tall streaks, green everywhere else
     const streak = (fr < 9000 ? 0.45 * noise(Math.atan2(fz, fx) * 7, Math.sqrt(fr) / 26) : 0) + fbm(x / 24, z / 24, 2);
-    // the way is cut into red earth, and the raw bank beside it shows; the ledge and the gorge are rock
+    // the way is cut into red earth, and the raw bank beside it shows; the ledge and the gorge are rock, and no path shows down a wall
     const stony = w.along > 39.6 && w.along < 44.3 ? 1 : 0, raw = 2.4 * noise(x / 9, z / 9) + 1.4 * noise(x / 4, z / 4);
-    const cut = smooth(8.4, 6.6, w.d + raw) * bridge * (1 - stony * smooth(3, 4, w.d));
+    const cut = smooth(8.4, 6.6, w.d + raw) * bridge * (1 - stony * smooth(3, 4, w.d)) * (w.d < 3 ? 1 : smooth(13, 16, g.d)); // and none on the walls of the gorge
     const rock = smooth(0.70, 0.48, at.flat + 0.30 * streak) * (1 - cut);
-    const track = Math.max(smooth(4.7, 2.7, w.d + 1.5 * m) * bridge, smooth(3.4, 1.6, onDetour(x, z) + 1.4 * m), cut * smooth(0.95, 0.85, at.flat));
+    const track = Math.max(smooth(4.7, 2.7, w.d + 1.5 * m) * bridge, smooth(3.4, 1.6, onDetour(x, z) + 1.4 * m) * smooth(0.6, 0.8, at.flat), cut * smooth(0.95, 0.85, at.flat));
     // elsewhere the forest floor is green, but for clay along the water and a few bare patches
     const bare = smooth(0.24, 0.36, fbm(x / 40 + 9, z / 40, 2) + 0.40 * smooth(22, 4, d) + 0.16 * smooth(16, 6, w.d)) * smooth(0.6, 0.8, at.flat);
     const bed = Math.max(smooth(6, 4, g.d), v.d < 3 ? 1 : 0), marsh = smooth(0.4, 0.1, at.height) * smooth(1.05, 0.95, swamp(x, z));
@@ -96,7 +96,7 @@ const jungle: MapDef = {
     // damp everywhere on the way, so ruts fill and shine, and dripping wet behind the falls
     const w = onWay(x, z), track = smooth(5, 2.5, w.d), spray = smooth(1.2, 0.3, Math.abs(w.along - 41.1));
     const puddle = smooth(0.25, 0.42, fbm(x / 5, z / 5, 2)) * smooth(0.95, 0.99, at.flat) * track * 0.55;
-    return clamp01(Math.max(0.24 * track, puddle, spray * 0.6, smooth(3, 1.5, ravine(x, z).d) * 0.8, smooth(5, 2, gorge(x, z).d) * 0.5, smooth(3, 0, river(x, z).d) * 0.4));
+    return clamp01(Math.max(0.24 * track, puddle, spray * 0.6, smooth(5.4, 2.6, ravine(x, z).d + 1.3 * noise(x / 3, z / 3)) * 0.52, smooth(5, 2, gorge(x, z).d) * 0.5, smooth(3, 0, river(x, z).d) * 0.4));
   },
   field: 'grass', deep: 'mud',
   grip: { dirt: { grip: 0.86, drag: 0.024 } },
@@ -104,11 +104,11 @@ const jungle: MapDef = {
   backdrop: { rock: 900, peak: 1200, strata: 0.1 },
   times: {
     dusk: {
-      sunIntensity: 2.6, ambientIntensity: 2.0,
-      palette: { sun: 0xffb088, ambientSky: 0x8f8fd0, ambientGround: 0x3f6a86, skyZenith: 0x4f7aa8, skyMid: 0x9c8fb8, skyHorizon: 0xffb89a, cloud: 0xe8a4a0, fogNear: 0x4f7f9c, fogFar: 0xb294b0, fogSun: 0xffb890 },
+      sunIntensity: 2.6, ambientIntensity: 2.2,
+      palette: { sun: 0xffc890, ambientSky: 0xa0b8b0, ambientGround: 0x607c78, skyZenith: 0x4f7aa8, skyMid: 0x9c8fb8, skyHorizon: 0xffb89a, cloud: 0xe8a4a0, fogNear: 0x5a8496, fogFar: 0xc0a4a8, fogSun: 0xffb890 },
     },
     night: {
-      sunIntensity: 1.25, ambientIntensity: 1.35,
+      sunIntensity: 1.35, ambientIntensity: 1.7,
       palette: { sun: 0x8accff, ambientSky: 0x4488e0, ambientGround: 0x1f5284, skyZenith: 0x164480, skyMid: 0x2768b0, skyHorizon: 0x4a90d0, cloud: 0x3a7cc0, fogNear: 0x2260a0, fogFar: 0x3a80c0, fogSun: 0x66a8e0 },
     },
   },

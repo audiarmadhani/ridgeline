@@ -23,8 +23,8 @@ export default (paint: Paint): Parts => {
     springX: 0.3, springY: 1.04, // the shared leaf packs tuck in below the frame rails; the coils are part of the axle
     axleMesh: buildAxle,
     mounts: {
-      front: { z: -2.08, y: 0.82, half: 0.88 }, rear: { z: BED1 - 0.04, y: 0.88, half: 0.92 },
-      roof: { y: 2.36, front: -1.0, rear: -0.06, half: 0.76 },
+      front: { z: -2.08, y: 0.82, half: 0.88 }, spots: [0.34, 0.908, -2.19], rear: { z: BED1 - 0.04, y: 0.88, half: 0.92 },
+      roof: { y: 2.327, front: -1.0, rear: -0.06, half: 0.72 },
       snorkel: [[0.86, 1.4, -1.5], [0.97, 1.4, -1.5], [0.98, 1.45, -1.28], pillar(1.6), pillar(1.95), pillar(2.43)],
       gutter: { x: 0.885, y: 2.185, front: -0.98, rear: -0.1 },
       antenna: [-0.83, 1.44, -1.5], tail: [-0.56, 1.36, BED1 + 0.03],

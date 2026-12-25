@@ -3,9 +3,9 @@ import type { Spec } from '../types';
 const fj40: Spec = {
   id: 'fj40', order: 2, name: 'Dune Hardtop', blurb: 'Short, light and bouncy, turns on a coin',
   paints: [
-    { name: 'Freeborn Red', main: 0xb5432e, second: 0xf1e8d6 },
-    { name: 'Heath Blue', main: 0x6a97ad, second: 0xf1e8d6 },
-    { name: 'Dune Beige', main: 0xc9ae80, second: 0xf4eee2 },
+    { name: 'Tomato red', main: 0xb5432e, second: 0xf1e8d6 },
+    { name: 'Pale blue', main: 0x6a97ad, second: 0xf1e8d6 },
+    { name: 'Oatmeal', main: 0xc9ae80, second: 0xf4eee2 },
     { name: 'Mustard', main: 0xcf9433, second: 0xf1e8d6 },
     { name: 'Olive', main: 0x67704a, second: 0xe9dfc8 },
     { name: 'Slate', main: 0x5f6b78, second: 0xd9d6d2 },

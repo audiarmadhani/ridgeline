@@ -48,6 +48,8 @@ export function buildBody(kit: Kit, paint: Paint): Soup {
   const cowl: P2[] = [[-0.51, SILL], [-0.684, SILL], [-0.745, 0.81], [-0.745, BELT], [-0.51, BELT]];
   kit.both(slice(onSide(panel(poly(cowl.map(([z, y]) => [z, y, y === BELT ? 0.012 : 0]), 2), { depth: HALF, bevel: 0.014, segments: 2 })), 1, [0.74, 0.86, 1])
     .map((x, y, z) => [x * (1 - (0.05 * Math.min(1, Math.max(0, -0.52 - z))) / 0.225 - over(y) / HALF), y, z]), red);
+  // Its front and foot are dark inside the wheel opening.
+  kit.both(onSide(panel([[-0.66, SILL - 0.004], [-0.692, SILL - 0.004], [-0.752, 0.808], [-0.752, 1.07], [-0.735, 1.07], [-0.735, 0.81]], { depth: HALF - 0.02 }), 0), dark);
   // Air intake in front of the glass.
   kit.add(onTop(panel(poly([[-0.62, -0.735, 0.015], [0.62, -0.735, 0.015], [0.64, -0.652, 0.015], [-0.64, -0.652, 0.015]], 2), { depth: 0.012, bevel: 0.005 }), BELT - 0.002), trim);
   for (let i = -2; i <= 2; i++) kit.add(box(0.2, 0.006, 0.012, 0.002).move(i * 0.225, BELT + 0.011, -0.69), dark);

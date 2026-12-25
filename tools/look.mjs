@@ -6,7 +6,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 page.on('console', (m) => m.type() === 'error' && console.log('[error]', m.text().slice(0, 600)));
-await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&dpr=1&chase=1${process.env.CAR ? `&car=${process.env.CAR}` : ''}${extra}`);
+await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&dpr=1&chase=1${process.env.CAR ? `&car=${process.env.CAR}` : ''}${extra}`, { timeout: 200000 });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 for (const [name, a, b, fov = 44] of JSON.parse(list)) {
   await page.evaluate(async ([a, b, fov]) => {

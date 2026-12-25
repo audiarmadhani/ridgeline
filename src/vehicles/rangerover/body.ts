@@ -249,7 +249,7 @@ function interior(kit: Kit) {
   const ring: P3[] = circle(0.19, 22).map(([a, b]) => [a, b, 0]);
   const wheel = tube(ring, 0.012, 6, [0, 0, 1], true).add(box(0.36, 0.035, 0.02, 0.008), box(0.035, 0.18, 0.02, 0.008).move(0, -0.09, 0), rod(0.05, 0.03, 12));
   kit.add(wheel.rotX(-0.45).move(-0.38, 1.26, -0.2), { color: 0x16141a });
-  kit.add(onScreen(box(0.2, 0.05, 0.02, 0.008).move(0, 1.585, -0.1)), dash);
+  kit.add(onScreen(box(0.2, 0.05, 0.02, 0.008).move(0, 1.585, -0.1).add(box(0.014, 0.014, 0.1, 0.002).move(0, 1.585, -0.055))), dash);
   // Boot: a rug, wellies in a crate and a folded blanket.
   kit.add(box(1.34, 0.05, 0.98, 0.01).move(0, 1.1, 1.66), { color: 0x4a4038 });
   kit.add(box(0.5, 0.26, 0.4, 0.02).move(0.36, 1.25, 1.72), { color: 0xb98d55 });

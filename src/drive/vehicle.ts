@@ -31,7 +31,7 @@ const derive = (spec: Spec) => {
     inertia: new Vector3(0.83 * (length ** 2 + height ** 2), 0.94 * (length ** 2 + width ** 2), 0.98 * (width ** 2 + height ** 2)).multiplyScalar(spec.mass / 12),
     wheelInertia: 3.2 * r * r * Math.sqrt(s), load: (spec.mass * GRAVITY) / 4,
     spring: 27000 * s, dampIn: 2700 * s, dampOut: 3900 * s, stop: 220000 * s, antiroll: [5200 * s, 2600 * s],
-    bristle: 115000 * s, bristleDamp: 1500 * s, brake: s * r,
+    eager: clamp(0.8 * (spec.power[0] / spec.mass / 0.0135) ** 1.3, 0.52, 1.15), bristle: 115000 * s, bristleDamp: 1500 * s, brake: s * r,
     hull: spec.hull.map(([x, y, z]) => new Vector3(x, y, z)), hook: new Vector3(0, ...spec.hook),
   };
 };
@@ -61,6 +61,8 @@ export class Vehicle {
   private shift = 0;
   private held = true;
   private turn = 0;
+  /** Seconds a pedal that brought the truck to a stop must stay down before it drives the other way. */
+  private wait = 0;
   /** The cable, while one is attached. */
   winch: { anchor: Vector3; length: number; tension: number } | null = null;
 
@@ -110,13 +112,16 @@ export class Vehicle {
     v1.set(0, 0, -1).applyQuaternion(this.rotation);
     const heading = Math.atan2(-v1.x, -v1.z), { x, z } = this.position;
     let best = { x, z, cost: Infinity };
+    this.solid.limit(this.position.y + 2); // a bridge overhead is no place to stand
     for (let r = 0; r <= 14; r += 1.4) for (let k = 0; k < (r ? 12 : 1); k++) {
       const px = x + Math.cos(k * 0.524 + r) * r, pz = z + Math.sin(k * 0.524 + r) * r, f = this.fit(px, pz, heading), y = this.solid.height(px, pz);
-      const tree = this.solid.trunksNear(px, pz).some((t) => Math.hypot(t.x - px, t.z - pz) < t.r + this.spec.rear);
-      const cost = r * 0.12 + Math.max(0, 0.93 - f.normal.y) * 40 + f.rough * 6 + (tree ? 50 : 0) + Math.max(0, wadeAt(px, pz) - y - 0.1) * 30 + (mireAt(px, pz) > 0.05 ? 6 : 0) + Math.abs(y - this.position.y) * 0.3;
+      // the posts of a bridge stand beside the way, so only the truck's width counts there
+      const tree = this.solid.trunksNear(px, pz).some((t) => Math.hypot(t.x - px, t.z - pz) < t.r + (t.y === undefined ? this.spec.rear : this.spec.half));
+      const cost = r * 0.12 + Math.max(0, 0.95 - f.normal.y) * 120 + f.rough * 6 + (tree ? 50 : 0) + Math.max(0, wadeAt(px, pz) - y - 0.5) * 30 + (mireAt(px, pz) > 0.05 ? 6 : 0) + Math.abs(y - this.position.y) * 0.3 + Math.max(0, Math.abs(y - this.position.y) - 3) * 12; // never off a bridge or a ledge
       if (cost < best.cost) best = { x: px, z: pz, cost };
     }
     this.place(best.x, best.z, heading);
+    this.solid.limit(Infinity);
   }
 
   private push(f: Vector3, at: Vector3) { this.force.add(f); this.torque.add(tq.subVectors(at, this.com).cross(f)); }
@@ -184,11 +189,12 @@ export class Vehicle {
     const v = this.forwardSpeed, W = this.wheels;
     // one pedal pair: "brake" becomes reverse once stopped, and the other way round
     let go = input.throttle, stop = input.brake;
-    if (this.gear > 0 && input.brake > 0.05 && input.throttle < 0.05 && v < 0.6) this.gear = -1;
-    if (this.gear < 0 && input.throttle > 0.05 && input.brake < 0.05 && v > -0.6) this.gear = 1;
+    const back = this.gear > 0 ? input.brake : input.throttle, other = this.gear > 0 ? input.throttle : input.brake, rolling = v * this.gear > 0.6;
+    if (back < 0.05) this.wait = 0; else if (rolling) this.wait = 0.7; else this.wait -= dt;
+    if (back > 0.05 && other < 0.05 && !rolling && this.wait <= 0) this.gear = -Math.sign(this.gear);
     if (this.gear < 0) [go, stop] = [stop, go];
     if (go > 0.03 || stop > 0.03 || this.winch) this.held = false;
-    this.throttle += clamp(go - this.throttle, -dt * 4, dt * 0.8); // an unhurried right foot
+    this.throttle += clamp(go - this.throttle, -dt * 4, dt * this.k.eager); // an unhurried right foot
 
     const range = this.lowRange ? LOW : 1;
     const ratio = (this.gear < 0 ? REVERSE : GEARS[this.gear - 1]) * FINAL * range, dir = Math.sign(this.gear);
@@ -216,9 +222,12 @@ export class Vehicle {
 
     const winching = this.winch !== null;
     const pedal = stop * 1900, // off the pedals, or rolling back against the gear, the brakes ease on so hills never carry you away
-      coasting = go < 0.03 && stop < 0.03, idleHold = winching ? 0 : coasting || v * dir < -0.1 ? 1500 * clamp(1.25 - Math.abs(v) / 2.6, coasting ? 0 : 0.35, 1) : 0;
+      coasting = go < 0.03 && stop < 0.03, slope = Math.abs(bodyFwd.y), wrong = v * dir < -0.1,
+      // rolling out it stops softly, and only then holds with everything it has
+      firm = wrong || pace < 0.1 ? 1500 : Math.min(1500, 400 + 2200 * slope), idleHold = winching ? 0 : coasting || wrong ? firm * clamp(1.25 - pace / 2.6, wrong ? 0.35 : 0, 1) : 0;
     // downhill it holds its pace by itself, like a driver riding the brakes
-    const riding = winching ? 0 : clamp((pace - top * 1.04) * 900, 0, 1500);
+    const down = clamp((-bodyFwd.y * Math.sign(v)) / 0.2, 0, 1), easy = coasting && !winching;
+    const riding = clamp((pace - top * (easy ? 1.04 - 0.59 * down : 1.04)) * (easy ? 900 - 500 * down : 900), 0, 1500);
     for (let i = 0; i < 4; i++) this.brakes[i] = this.k.brake * (pedal * (i < 2 ? 1 : 0.7) + riding + (input.handbrake && i > 1 ? 4200 : 0) + (this.held ? 4200 : idleHold));
   }
 
@@ -343,8 +352,12 @@ export class Vehicle {
       const depth = this.solid.height(p.x, p.z) - p.y;
       if (depth > 0) {
         this.solid.normal(p.x, p.z, n);
-        if (n.y < 0.6) this.block(p, n, depth * n.y, 0.25);
-        else this.bump(p, n, Math.min(depth * n.y, 0.35), 0.45, dt);
+        if (n.y < 0.6 && depth > 0.25) this.block(p, n, depth * n.y, 0.25);
+        else {
+          // the edge of a log or a low stone lifts the bumper over it instead of stopping it dead
+          const low = n.y < 0.6; if (low) n.setY(1.35 * Math.hypot(n.x, n.z)).normalize();
+          this.bump(p, n, Math.min(depth * n.y, 0.35), low ? 0.2 : 0.45, dt);
+        }
       }
     }
     this.solid.limit(Infinity);
@@ -362,9 +375,12 @@ export class Vehicle {
         depth = least + t.r;
         if (least === sideways) n.set(-Math.sign(rel.x) || 1, 0, 0); else n.set(0, 0, least === ahead ? 1 : -1);
       }
+      // a post that catches only the corner of a bumper turns the truck aside
+      const edge = half - Math.abs(rel.x), glance = Math.abs(n.z) > 0.7 && edge < 0.35;
+      if (glance) n.set(-Math.sign(rel.x) * 0.87, 0, Math.sign(n.z) * 0.5);
       const at = hp.set(cx, this.k.com.y, cz).applyQuaternion(this.rotation).add(this.position);
       n.applyQuaternion(this.rotation); n.y = 0; n.normalize();
-      this.block(at, n, depth, 0.2);
+      this.block(at, n, depth, glance ? 0.05 : 0.2);
     }
   }
 

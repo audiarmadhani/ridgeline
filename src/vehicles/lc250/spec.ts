@@ -3,8 +3,8 @@ import type { Spec } from '../types';
 const lc250: Spec = {
   id: 'lc250', order: 14, name: 'Long Way Home', blurb: 'Round eyes, square shoulders, in no hurry',
   paints: [
-    { name: 'Trail dust', main: 0xc0a47a, second: 0xdedbd4 },
-    { name: 'Heritage blue', main: 0x6c93a6, second: 0xe2ded4 },
+    { name: 'Dry clay', main: 0xc0a47a, second: 0xdedbd4 },
+    { name: 'Rain blue', main: 0x6c93a6, second: 0xe2ded4 },
     { name: 'Terracotta', main: 0xa85a40, second: 0xe0d6c4 },
     { name: 'Granite', main: 0x6d6b6e, second: 0x6d6b6e },
     { name: 'Moss', main: 0x5f6d55, second: 0xd9d3c4 },
@@ -19,6 +19,6 @@ const lc250: Spec = {
     [-0.84, 1.13, -2.1], [0.84, 1.13, -2.1], [-0.72, 1.87, -0.44], [0.72, 1.87, -0.44], [-0.72, 1.87, 2.2], [0.72, 1.87, 2.2], [-0.72, 1.87, 0.9], [0.72, 1.87, 0.9],
     [-0.87, 1.2, 2.33], [0.87, 1.2, 2.33], [-0.62, 2.02, -0.2], [0.62, 2.02, -0.2], [-0.62, 2.02, 1.9], [0.62, 2.02, 1.9],
   ],
-  power: [28, 38], top: [5.7, 2.5], lock: 0.6, hook: [0.64, -2.39],
+  power: [26, 38], top: [5.2, 2.4], lock: 0.6, hook: [0.64, -2.39],
 };
 export default lc250;

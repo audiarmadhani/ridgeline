@@ -38,9 +38,9 @@ export const hoodDrop = (z: number) => Math.min(0, (z + 0.75) * 0.03);
 export const HOOD = 1.25; // bonnet and wing tops at the cowl
 
 /** Squared wheel arch around z = c, open at the bottom. `o` grows it outwards. */
-export function arch(c: number, o = 0, bottom = 0.54): P2[] {
+export function arch(c: number, o = 0, bottom = 0.54, top = 1.07): P2[] {
   const lower = 0.56 + 1.03 * o - (bottom - 0.54) * 0.25, upper = 0.43 + 0.8 * o, r = 0.13 + o * 0.6;
-  return poly([[c - lower, bottom], [c - upper, 1.06 + o, r], [c + upper, 1.06 + o, r], [c + lower, bottom]], 5);
+  return poly([[c - lower, bottom], [c - upper, top + o, r], [c + upper, top + o, r], [c + lower, bottom]], 5);
 }
 /** z of an arch leg at height y. */
 export const legZ = (a: P2[], y: number, front: boolean) => {

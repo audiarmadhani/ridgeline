@@ -152,7 +152,7 @@ function buildInterior(kit: Kit, paint: Paint) {
   const ring: P3[] = circle(0.185, 20).map(([a, b]) => [a, b, 0]);
   const wheel = tube(ring, 0.014, 6, [0, 0, 1], true).add(box(0.35, 0.035, 0.02, 0.008), box(0.035, 0.17, 0.02, 0.008).move(0, -0.09, 0), rod(0.055, 0.03, 12));
   kit.add(wheel.rotX(-0.42).move(-0.38, 1.31, -0.17), dash);
-  kit.add(onScreen(box(0.22, 0.055, 0.02, 0.008).move(0, 1.6, -0.1)), dash);
+  kit.add(onScreen(box(0.22, 0.055, 0.02, 0.008).move(0, 1.6, -0.1).add(box(0.014, 0.014, 0.1, 0.002).move(0, 1.6, -0.055))), dash);
   // A duffel, a folded blanket and a box in the boot.
   kit.add(box(0.5, 0.26, 0.42, 0.03).move(-0.36, 1.2, 1.56), { color: 0x4d7a72 });
   kit.add(box(0.51, 0.045, 0.43, 0.015).move(-0.36, 1.35, 1.56), { color: 0x355852 });

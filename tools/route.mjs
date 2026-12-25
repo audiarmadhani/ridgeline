@@ -1,4 +1,4 @@
-// node tools/route.mjs <mapId> [outPrefix] [shotEverySeconds] ['{"from":waypointIndex}']
+// node tools/route.mjs <mapId> [outPrefix] [shotEverySeconds] ['{"from":waypointIndex,"to":waypointIndex}' or '{"part":[1,3]}' for the first third]
 // Drives the map's `route` with a cautious autopilot, using only the controls a player has, and reports where it struggles.
 // Exits 1 if the lookout is not reached. Saves a frame every `shotEverySeconds` of game time (0 for none).
 import { chromium } from 'playwright-core';
@@ -7,10 +7,11 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 page.on('console', (m) => m.type() === 'error' && console.log('[error]', m.text().slice(0, 600)));
-await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&dpr=1&chase=1${process.env.CAR ? `&car=${process.env.CAR}` : ''}`);
+await page.goto(`http://localhost:${process.env.PORT ?? 5317}/?map=${id}&dpr=1&chase=1${process.env.CAR ? `&car=${process.env.CAR}` : ''}`, { timeout: 200000 });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
-await page.evaluate(({ from = 0 }) => {
-  const g = window.__game, v = g.driver.vehicle, route = g.map.route; g.stop(); g.follow();
+await page.evaluate(({ from = 0, to, part }) => {
+  const g = window.__game, v = g.driver.vehicle, route = g.map.route; if (part) { from = Math.round(((part[0] - 1) / part[1]) * route.length); if (part[0] < part[1]) to = Math.round((part[0] / part[1]) * route.length) + 2; } // parts overlap a little
+   g.stop(); g.follow();
   const s = window.__auto = { i: from, time: 0, still: 0, back: 0, resets: 0, winches: 0, log: [], done: false, best: 1e9, slow: 0 };
   if (from) { const a = route[from - 1], b = route[from]; v.place(a.x, a.z, Math.atan2(a.x - b.x, a.z - b.z)); }
   const nose = v.position.clone();
@@ -44,16 +45,16 @@ await page.evaluate(({ from = 0 }) => {
     g.driver.update(input, dt); g.winch.update(); g.goal.update(v.position, dt); g.finds.update(v.position, dt); g.trail.update(v, g.driver.view.position, g.camera, !g.goal.playing, g.goal.arrived, dt); g.chase.update(g.driver.view, [0, 0], dt);
     if (d < (w.winch ? 5 : 3.5) || (g.goal.playing && s.i > route.length - 3)) {
       s.log.push(`${where}: reached`); s.i++; s.best = 1e9; s.slow = 0; s.tries = 0; s.still = 0;
-      if (g.goal.playing || s.i >= route.length) s.done = true;
+      if (g.goal.playing || s.i >= (to ?? route.length)) s.done = true; s.part = to !== undefined && s.done && !g.goal.playing;
     }
   };
   s.tries = 0;
 }, JSON.parse(extra));
 let printed = 0, n = 0;
 for (let chunk = 0; chunk < 1200; chunk++) {
-  const r = await page.evaluate(() => { const s = window.__auto; for (let i = 0; i < 60 && !s.done; i++) s.tick(); return { done: s.done, log: s.log, time: s.time, resets: s.resets, winches: s.winches, flips: s.flips ?? 0, lit: window.__game.goal.playing }; });
+  const r = await page.evaluate(() => { const s = window.__auto; for (let i = 0; i < 60 && !s.done; i++) s.tick(); return { done: s.done, log: s.log, time: s.time, resets: s.resets, winches: s.winches, flips: s.flips ?? 0, lit: window.__game.goal.playing || s.part, part: s.part }; });
   for (; printed < r.log.length; printed++) console.log(r.log[printed]);
   const every = Number(shots);
   if ((every && chunk % every === every - 1) || (every && r.done)) { await page.evaluate(async () => { const g = window.__game; g.hud.update(g.driver.view, g.camera, 1, g.trail); g.draw(); await new Promise((q) => setTimeout(q, 120)); g.draw(); }); await page.screenshot({ path: `${out}-${n}.jpg`, quality: 85, type: 'jpeg' }); console.log(`${out}-${n++}.jpg`); }
-  if (r.done || r.time > 1100) { console.log(`${r.lit ? 'LOOKOUT REACHED' : 'NOT REACHED'} in ${r.time.toFixed(0)} s of driving, ${r.winches} winches, ${r.resets} resets, ${r.flips} rollovers`); await browser.close(); process.exit(r.lit ? 0 : 1); }
+  if (r.done || r.time > 1100) { console.log(`${r.part ? 'PART DONE' : r.lit ? 'LOOKOUT REACHED' : 'NOT REACHED'} in ${r.time.toFixed(0)} s of driving, ${r.winches} winches, ${r.resets} resets, ${r.flips} rollovers`); await browser.close(); process.exit(r.lit ? 0 : 1); }
 }

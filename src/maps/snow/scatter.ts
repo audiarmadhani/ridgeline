@@ -2,12 +2,12 @@ import { BoxGeometry, Color, Mesh, MeshLambertNodeMaterial, Vector3 } from 'thre
 import { BOULDER, PLANT, createBoulders, createBushes, createPines, createPlants, frosted } from '../../flora';
 import { iceOf } from '../../flora/snowice';
 import { createCabin, createCairn, createLog, createSign } from '../../landmarks';
-import { flatness, HALF, heightAt, insideMap } from '../../world/height';
+import { fallAt, flatness, HALF, heightAt, insideMap } from '../../world/height';
 import { fbm, lerp, noise, smooth } from '../../world/noise';
 import type { ScatterKit } from '../../world/scatter';
 import { createGlow, createMelt, createTracks, createWands, HOLES, holeEdge } from './build';
-import { CABIN, CHAMBER, chute, cornice, CREVASSE, crestZ, FALLS, glacier, ISLE, isleRadius, lakeRadius, LEAD, MELTS } from './land';
-import { START, stony } from './map';
+import { CABIN, CHAMBER, chute, cornice, CREVASSE, crestZ, FALLS, glacier, ISLE, isleRadius, lakeRadius, LEAD, MELTS, RIDGE } from './land';
+import { ARCH, START, stony } from './map';
 import { LENGTH, mark, onTrack, stretches, trackPoint } from './track';
 
 const SIZE_IN = HALF * 2 - 12, SNOW = new Color(0xe9f4ff), STONE = new Color(1.5, 1.4, 1.3);
@@ -66,7 +66,11 @@ export function scatter(kit: ScatterKit) {
   const view = (x: number, z: number) => { const t = (246 - z) / 260; return t > 0.02 && t < 1 ? smooth(30 + t * 70, 12 + t * 56, Math.abs(x - 4 - 34 * t)) : 0; };
   const stand = (x: number, z: number) => smooth(0.05, 0.17, fbm(x / 105 + 6, z / 105 - 3, 3) + 0.18 * smooth(1.9, 1.15, lakeRadius(x, z)) + 0.12 * smooth(140, 260, z) + 0.2 * smooth(26, 9, off(x, z)) * smooth(0, 0.3, noise(x / 27 + 4, z / 27))) * (1 - view(x, z));
   const dark = (x: number, z: number) => smooth(0.10, 0.34, noise(x / 70 - 3, z / 70 + 8));
-  const pine = (x: number, z: number, s: number) => { if (rnd() < 0.05 + 0.62 * dark(x, z)) put(green, x, z, s, white()); else put(snowy, x, z, s, pale()); };
+  // on a steep face the snow has drifted up to the lowest branches: a bare foot cut off by the slope looks as if it hung there
+  const pine = (x: number, z: number, s: number) => {
+    const sink = insideMap(x, z) ? 0.12 + 0.6 * smooth(0.95, 0.76, flatness(x, z)) : 0;
+    if (rnd() < 0.05 + 0.62 * dark(x, z)) put(green, x, z, s, white(), { sink }); else put(snowy, x, z, s, pale(), { sink });
+  };
   const STEP = 5.2;
   for (let gz = -HALF; gz < HALF; gz += STEP) for (let gx = -HALF; gx < HALF; gx += STEP) {
     const x = gx + rnd() * STEP, z = gz + rnd() * STEP, roll = rnd(), size = rnd();
@@ -100,11 +104,16 @@ export function scatter(kit: ScatterKit) {
 
   // Boulders: big smooth masses in heaps with snow on their backs, and a fringe of dry grass at the foot.
   const ok = (a: number, b: number, s: number) => kit.clear(a, b, s * 1.2 + 1) && off(a, b) > s * 1.25 + 0.9 && free(a, b) > s && cornice(a, b) < 0.1 && cornice(a, b - s * 1.5) < 0.1 && !slide(a, b);
+  /** A stone sunk as far as the ground falls away under it, and none on a wall. */
+  const set = (kind: typeof boulders, x: number, z: number, s: number, color: Color, model: number, tilt: number, sink = 0.3, extra: { stretch?: Vector3 } = {}) => {
+    const fall = fallAt(x, z, s * 0.9) / s;
+    if (fall < 1.3) put(kind, x, z, s, color, { model, tilt, settle: false, sink: sink + Math.max(0, fall - 0.25), ...extra });
+  };
   const heap = (x: number, z: number, scale: number, n: number) => {
-    if (ok(x, z, scale)) put(boulders, x, z, scale, grey(), { model: rnd() < 0.7 ? BOULDER.round + Math.floor(rnd() * 3) : Math.floor(rnd() * 2), tilt: 0.18, sink: 0.3 });
+    if (ok(x, z, scale)) set(boulders, x, z, scale, grey(), rnd() < 0.7 ? BOULDER.round + Math.floor(rnd() * 3) : Math.floor(rnd() * 2), 0.18);
     for (let k = 0; k < n; k++) {
       const a = rnd() * 6.28, d = scale * (0.8 + rnd() * 1.3), s = scale * lerp(0.2, 0.65, rnd() * rnd()), rx = x + Math.cos(a) * d, rz = z + Math.sin(a) * d;
-      if (ok(rx, rz, s)) put(boulders, rx, rz, s, grey(), { model: Math.floor(rnd() * 5), tilt: 0.25, sink: 0.3 });
+      if (ok(rx, rz, s)) set(boulders, rx, rz, s, grey(), Math.floor(rnd() * 5), 0.25);
       if (rnd() < 0.7) tuft(x + Math.cos(a + 1) * scale * 1.25, z + Math.sin(a + 1) * scale * 1.25);
     }
   };
@@ -135,6 +144,11 @@ export function scatter(kit: ScatterKit) {
       onLake(ax + (bx - ax) * t + nx * w, az + (bz - az) * t + nz * w, lerp(0.6, 2.5, rnd() * rnd()) * (0.95 + 0.6 * noise(d / 9, bz + 3)));
     }
   };
+  // broken plates stand on edge along the folds the track goes over, on both sides of it
+  for (const f of RIDGE.folds) for (const side of [-1, 1]) for (let b = 5.4; b < 15; b += 0.9 + rnd() * 0.9) {
+    const a = f + 0.05 * side * b + (rnd() - 0.5), s = lerp(0.6, 1.7, rnd() * rnd()) * smooth(17, 9, b), x = RIDGE.x - a * RIDGE.sin + side * (b + s * 0.8) * RIDGE.cos, z = RIDGE.z - a * RIDGE.cos - side * (b + s * 0.8) * RIDGE.sin;
+    if (s > 0.3 && off(x, z) > s * 0.9 - 1.2) put(ice, x, z, s, frost(), { model: BOULDER.slab, tilt: 0.8, settle: false, sink: Math.min(0, heightAt(x, z)) / s + 0.2, stretch: new Vector3(1.1, lerp(0.6, 1.1, rnd()), 0.5) });
+  }
   ridge(-92, 34, -18, 4, 5); ridge(46, 118, 122, 60, 9); ridge(20, 20, 84, 8, -5);
   for (const o of HOLES) for (let a = 0; a < 6.28; a += 0.12 + rnd() * 0.16) { const e = holeEdge(o, a); onLake(o.x + Math.cos(a) * (o.rx * e + 0.9), o.z + Math.sin(a) * (o.rz * e + 0.9), lerp(0.35, 1.25, rnd() * rnd()), 0.5); }
   // along both lips of the lead, clear of the bridge
@@ -158,17 +172,20 @@ export function scatter(kit: ScatterKit) {
   for (let i = 0; i < 2600; i++) {
     const x = lerp(-235, -45, rnd()), z = lerp(-300, 0, rnd()), g = glacier(x, z);
     if (g.m <= 0 || off(x, z) < 2.6 || free(x, z) < 1.5) continue;
-    if (g.m < 0.9 && g.up > 22) { if (rnd() < 0.75) put(boulders, x, z, lerp(0.4, 2.0, rnd() * rnd()), grey(), { model: Math.floor(rnd() * 5), tilt: 0.3, sink: 0.3 }); }
+    if (g.m < 0.9 && g.up > 22) { if (rnd() < 0.75) set(boulders, x, z, lerp(0.4, 2.0, rnd() * rnd()), grey(), Math.floor(rnd() * 5), 0.3); }
     else if (g.up > 118 && rnd() < 0.5 * smooth(0.0, 0.3, noise(x / 22, z / 14))) put(ice, x, z, lerp(1.0, 3.2, rnd() * rnd()), frost(), { model: BOULDER.slab, tilt: 0.7, sink: 0.4, stretch: new Vector3(1.3, lerp(0.8, 1.7, rnd()), 0.9) });
   }
   // the gorge: icicle columns in clusters along its walls
   const [G0, G1] = stretches('gorge')[0];
   for (const side of [-1, 1]) for (let s = G0 + 2; s < G1 - 16; s += 0.9 + rnd() * 1.2) {
     if (noise(s / 7, side * 5 + 1) < 0.08) continue;
-    // they stand at the foot of the wall, half grown into it
-    const w = lerp(1.5, 2.7, rnd()), t = onTrack(trackPoint(s).x, trackPoint(s).z)!, p = trackPoint(s, side * (t.half + 0.95 + w * 0.16 + rnd() * 0.3));
+    // they stand on the gorge's floor where the wall begins and lean their backs on it, so each one is seen down to its foot
+    const w = lerp(1.5, 2.7, rnd()), c = trackPoint(s), t = onTrack(c.x, c.z)!, y = heightAt(c.x, c.z); let d = t.half + 0.35;
+    for (; d < t.half + 3; d += 0.15) { const q = trackPoint(s, side * d); if (heightAt(q.x, q.z) > y + 0.45) break; }
+    const p = trackPoint(s, side * Math.max(t.half + 0.3 + w * 0.32, d - w * 0.12));
     if (toLine(p.x, p.z, CHAMBER) < 5.5) continue;
-    put(ice, p.x, p.z, w, frost(), { model: ICE + BOULDER.cliff, turn: rnd() * 6.28, tilt: 0.05, sink: Math.min(1.2, foot(p, s, w)) + 0.1, stretch: new Vector3(0.62, lerp(0.7, 1.25, rnd()), 0.62) });
+    put(ice, p.x, p.z, w, frost(), { model: ICE + BOULDER.cliff, turn: rnd() * 6.28, tilt: 0.05, settle: false, sink: foot(p, s, w) + 0.1, stretch: new Vector3(0.62, lerp(0.7, 1.25, rnd()), 0.62) });
+    { const b = w * lerp(0.22, 0.34, rnd()), q = trackPoint(s + 0.4, side * Math.max(t.half + 0.2 + b, d + 0.1)); put(ice, q.x, q.z, b, frost(), { model: ICE + BOULDER.round, tilt: 0.3, settle: false, sink: foot(q, s, b) + 0.25 }); } // fallen ice round its foot
   }
   // a bridge of old ice high over the gorge, and a roof over the way into the chamber
   const roof = (x: number, z: number, turn: number, up: number, size: [number, number, number], model: number) => {
@@ -178,6 +195,13 @@ export function scatter(kit: ScatterKit) {
   };
   { const p = trackPoint(mark('chamber') + 19); roof(p.x, p.z, p.turn + 0.15, 6.9, [7.4, 2.6, 3.4], BOULDER.slab); }
   { const t = 0.42, x = lerp(CHAMBER.ax, CHAMBER.x, t), z = lerp(CHAMBER.az, CHAMBER.z, t); roof(x, z, Math.atan2(CHAMBER.x - CHAMBER.ax, CHAMBER.z - CHAMBER.az) + 0.1, 5.6, [6.2, 3.0, 2.8], BOULDER.slab); }
+  // the gate over the climb out of the hollow: a cluster of columns on each side, each with a piece of the old arch on top
+  for (const side of [-1, 1]) for (const [ds, off, w, tall] of [[0, 5.3, 2.6, 1.15], [1.7, 5.8, 2.2, 0.95], [-1.8, 5.9, 2.0, 0.8], [0.6, 6.8, 2.7, 1.2]] as const) {
+    const s = ARCH + ds, p = trackPoint(s, side * off), c = trackPoint(ARCH), low = Math.min(c.y, heightAt(p.x, p.z) - fallAt(p.x, p.z, w * 0.5));
+    put(ice, p.x, p.z, w, frost(), { model: ICE + BOULDER.cliff, turn: rnd() * 6.28, tilt: 0.05, settle: false, sink: (heightAt(p.x, p.z) - low) / w, stretch: new Vector3(0.8, tall + (c.y - low) / w / 2.7, 0.8) });
+  }
+  // the middle of the arch has fallen in, which also leaves the camera a way through
+  for (const side of [-1, 1]) { const p = trackPoint(ARCH, side * 5.9), c = trackPoint(ARCH); roof(p.x, p.z, p.turn + side * 0.12, c.y - heightAt(p.x, p.z) + (side < 0 ? 5.5 : 5.0), [2.1, 1.9, 2.5], BOULDER.slab); }
   for (let a = 0.6; a < 5.9; a += 0.32) { // the chamber's own ring of columns, open toward the gorge
     const way = Math.atan2(CHAMBER.az - CHAMBER.z, CHAMBER.ax - CHAMBER.x), w = lerp(1.1, 1.9, rnd()), x = CHAMBER.x + Math.cos(way + a) * (CHAMBER.r + 0.9), z = CHAMBER.z + Math.sin(way + a) * (CHAMBER.r + 0.9);
     put(ice, x, z, w, frost(), { model: ICE + BOULDER.cliff, turn: rnd() * 6.28, tilt: 0.06, settle: false, sink: Math.max(0, heightAt(x, z) - CHAMBER.y) / w + 0.2, stretch: new Vector3(0.85, lerp(0.9, 1.6, rnd()), 0.85) });
@@ -198,7 +222,7 @@ export function scatter(kit: ScatterKit) {
   // The ledge: slabs against the hill here and there, a broken kerb of low stones on the drop.
   const [L0, L1] = stretches('ledge')[0];
   for (let s = L0 + 8; s < L1 + 4; s += 3.4 + rnd() * 4.5) {
-    if (Math.abs(s - falls + 1) > 12 && noise(s / 21, 9.2) > -0.05) { const w = lerp(1.6, 3.4, rnd()), p = trackPoint(s, -(4.9 + w * 0.6)); put(boulders, p.x, p.z, w, grey(), { model: BOULDER.round + Math.floor(rnd() * 3), tilt: 0.1, sink: foot(p, s, w) * 0.7 + 0.35 }); }
+    if (Math.abs(s - falls + 1) > 12 && noise(s / 21, 9.2) > -0.05) { const w = lerp(1.6, 3.4, rnd()), p = trackPoint(s, -(4.9 + w * 0.6)); put(boulders, p.x, p.z, w, grey(), { model: BOULDER.round + Math.floor(rnd() * 3), tilt: 0.1, settle: false, sink: foot(p, s, w) * 0.55 + 0.2 }); }
     if (noise(s / 12, 2.6) > -0.12) { const k = lerp(0.35, 0.95, rnd()), q = trackPoint(s, 4.3 + k); put(boulders, q.x, q.z, k, grey(), { model: BOULDER.round + Math.floor(rnd() * 3), tilt: 0.3, sink: 0.3 }); tuft(q.x + 1, q.z + 0.4); }
   }
 

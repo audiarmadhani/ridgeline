@@ -44,7 +44,7 @@ export function createTerrain(scene: Scene) {
 
   const meshes = LODS.map(({ segs }) => {
     const m = new InstancedMesh(gridGeometry(segs), material, SIDE * SIDE);
-    m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.count = 0;
+    m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.count = 0; m.renderOrder = 0.5; // its shader is the dearest: whatever stands on it goes first and hides most of it
     scene.add(m);
     return m;
   });

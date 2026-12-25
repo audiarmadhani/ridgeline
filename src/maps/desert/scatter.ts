@@ -1,10 +1,10 @@
 import { Color, Vector3 } from 'three/webgpu';
 import { createBushes, createDeadTrees, createPalms, createPlants, PLANT } from '../../flora';
 import { createCairn, createSign } from '../../landmarks';
-import { flatness, HALF, heightAt, insideMap, obstacles, trailAt } from '../../world/height';
+import { fallAt, flatness, HALF, heightAt, insideMap, obstacles, trailAt } from '../../world/height';
 import { lerp, noise, smooth } from '../../world/noise';
 import { bridgeForm, world } from '../../world/obstacles';
-import type { Kind, ScatterKit } from '../../world/scatter';
+import type { Item, Kind, ScatterKit } from '../../world/scatter';
 import { bareAt, bedAt, BRIDGE, CLIMB, COVE, FAR_BEDS, FLOOR, HIGH, LEDGE, LINES, MESA, RIVER, SLOT, SPUR, stream } from './land';
 import { createAqueduct, createCourt, createRopes, createWatchtower, pierHeight, REACH, SPAN } from './ruins';
 import { BOULDER, createBridge, createRubble, createStone, STONE } from './stone';
@@ -41,12 +41,13 @@ export function scatter(kit: ScatterKit) {
   };
   /** Rock may lie under a drive line, never on it or close beside it. */
   const inTheWay = (x: number, z: number, top: number) => { if (trailAt(x, z) < 5) return true; for (const l of LINES) if (l.near(x, z) < 5 && top > l.y - 0.4) return true; return false; };
-  const STEP = 3.4;
+  const STEP = 3.4, laidAt: { item: Item; bed: number; low: number; x: number; z: number; dx: number; dz: number; l: number; deep: number; way: number; wall: number }[] = [];
   // the longest stones find their place first, shorter ones fill the corners
   for (const [least, most] of [[17, 25], [10, 15], [5.5, 8], [3.2, 5]]) for (let gz = -HALF + 8; gz < HALF - 8; gz += STEP) for (let gx = -HALF + 8; gx < HALF - 8; gx += STEP) {
     const x = gx + rnd() * STEP, z = gz + rnd() * STEP, r1 = rnd(), r2 = rnd(), r3 = rnd();
     if (bareAt(x, z) < 0.5 || flatness(x, z) > 0.74) continue;
     if (CLIMB.near(x, z) < 15 && LEDGE.near(x, z) > 40) continue; // the domes stay smooth
+    if (SLOT.near(x, z) < 13) continue; // so do the leaning walls of the slot, where a stone would hang in the air
     const y = heightAt(x, z), b = bedAt(y, x, z);
     // the table of the mesa stays open to the view
     if (Math.hypot(x - MESA.x, z - MESA.z) < 66) b.high = Math.min(b.high, MESA.top - 0.4);
@@ -75,11 +76,31 @@ export function scatter(kit: ScatterKit) {
       cx = (e1.x + e2.x + 2 * mid.x) / 4 + ux * (deep - jut); cz = (e1.z + e2.z + 2 * mid.z) / 4 + uz * (deep - jut); free = true;
       if (beside < 26) for (const s of [-1.1, -0.5, 0, 0.5, 1.1]) for (const t of [-1, 0, 1]) if (inTheWay(cx + dx * long * s - dz * deep * t, cz + dz * long * s + dx * deep * t, b.high + 0.5)) free = false;
     }
+    // seen from the way, a stone must stand free over its whole front: where the wall swells across it, its foot ends in a point
+    if (beside < 34) for (const e of [-0.85, -0.45, 0, 0.45, 0.85]) if (heightAt(cx + dx * long * e - ux * deep, cz + dz * long * e - uz * deep) > b.low + 0.35 * tall) free = false;
     if (!free || crowded(b.bed, cx, cz, long) || Math.hypot(cx - MESA.x, cz - MESA.z) < 24) continue;
     const key = `${b.bed},${Math.floor(cx / 24)},${Math.floor(cz / 24)}`;
     laid.set(key, [...(laid.get(key) ?? []), { x: cx, z: cz, l: long }]);
-    const model = STONE.slab + Math.floor(rnd() * 3), m = stone[model];
+    const model = STONE.slab + Math.floor(rnd() * 3), m = stone[model], had = beds.items.length;
     at(beds, model, cx, b.low - 0.5, cz, new Vector3(long / 1.2, (tall + 0.6 + rnd() * 0.7) / m.height, deep / 0.66), Math.atan2(-dz, dx) + (rnd() < 0.5 ? Math.PI : 0), tone(b.bed), 0.035);
+    if (beds.items.length === had) continue;
+    // how far up its front the wall climbs, from the lowest place to the highest, as a share of its height
+    let lo = 1, hi = 0; for (let e = -1; e <= 1; e += 0.2) { const up = (heightAt(cx + dx * long * e - ux * deep, cz + dz * long * e - uz * deep) - b.low) / tall; lo = Math.min(lo, Math.max(0, up)); hi = Math.max(hi, up); }
+    laidAt.push({ item: beds.items[had], bed: b.bed, low: b.low - 0.5, x: cx, z: cz, dx, dz, l: long, deep, way: beside, wall: hi - lo });
+  }
+  // A stone goes again when it lies in the slope without a neighbour, when the wall cuts its foot aslant and no stack hides that, or, beside the way, when its front hangs over nothing. (`road` counts no further than 20 m.) Only now, so nothing after it moves.
+  {
+    type Laid = (typeof laidAt)[number];
+    const near = (s: Laid, o: Laid, reach: number) => o !== s && Math.hypot(o.x - s.x, o.z - s.z) < (o.l + s.l) * reach;
+    const loose = (s: Laid) => s.wall > 0.35 && laidAt.filter((o) => near(s, o, 0.9)).length < 9, alone = (s: Laid) => !laidAt.some((o) => Math.abs(o.bed - s.bed) < 2 && near(s, o, 1.15));
+    const kept: Laid[] = [], gone = new Set<Item>(), covers = (o: Laid, x: number, z: number) => Math.abs((x - o.x) * o.dx + (z - o.z) * o.dz) < o.l * 1.05 && Math.abs((z - o.z) * o.dx - (x - o.x) * o.dz) < o.deep * 1.2;
+    /** The share of its front that has land or a stone of the bed below just under it. */
+    const held = (s: Laid) => {
+      let n = 0; for (let e = -0.9; e < 1; e += 0.3) { const out = s.deep + 0.6, x = s.x + s.dx * s.l * e - s.dz * out, z = s.z + s.dz * s.l * e + s.dx * out; if (s.low - heightAt(x, z) < 1 || kept.some((o) => o.bed === s.bed - 1 && covers(o, x, z))) n++; }
+      return n / 7;
+    };
+    for (const s of [...laidAt].sort((a, b) => a.bed - b.bed)) if (loose(s) || alone(s) || (s.way < 20 && held(s) < 0.5)) gone.add(s.item); else kept.push(s);
+    beds.items = beds.items.filter((i) => !gone.has(i));
   }
 
   // The same, coarser, on the cliffs just outside the map.
@@ -144,7 +165,7 @@ export function scatter(kit: ScatterKit) {
     const { mesh, feet } = createCourt((x, z) => heightAt(...out(x, z))); kit.add(mesh, X, Z, turn); mesh.position.y = 0;
     for (const [x, z] of feet) kit.post(...out(x, z), 0.62, true);
   }
-  for (const [x, z, h, seed] of [[-92, 40, 8.5, 5], [-82, 104, 9.5, 9], [52, 96, 9, 13], [-152, -178, 7.5, 21]] as const) { kit.add(createWatchtower(seed, h), x, z, seed * 0.37); kit.post(x, z, 2); }
+  for (const [x, z, h, seed] of [[-92, 40, 8.5, 5], [-82, 104, 9.5, 9], [52, 96, 9, 13], [-152, -178, 7.5, 21]] as const) { kit.add(createWatchtower(seed, h, Math.max(4, fallAt(x, z, 3.4) + 1.5)), x, z, seed * 0.37); kit.post(x, z, 2); }
   // Ropes for the plank bridge. They are not solid: a post is solid all the way down, and the way passes underneath.
   for (const o of obstacles) if (o.kind === 'bridge' && o.deck === 'planks') {
     const f = bridgeForm(o, (u, v = 0) => { const p = world(o, u, v); return heightAt(p.x, p.z); }), mesh = kit.add(createRopes(o.a, o.b, f.line), o.x, o.z, o.turn); mesh.position.y = 0;
@@ -199,6 +220,9 @@ export function scatter(kit: ScatterKit) {
     if (bareAt(x, z) < 0.3 && Math.hypot(x - 60, z - 325) > 48 && ok(x, z, s + 1) && flatness(x, z) > 0.9 && Math.abs(stream(x, z).off) > stream(x, z).half + 3) put(rocks, x, z, s, tone(i), { model: rnd() < 0.7 ? Math.floor(rnd() * 2) : BOULDER.slab, tilt: 0.12, sink: 0.08 });
   }
 
+  // Rubble that came to rest on a wall would hang there over nothing.
+  rocks.items = rocks.items.filter((i) => { const [x, y, z] = i.matrix.elements.slice(12), r = rubble[i.model].radius * i.matrix.getMaxScaleOnAxis(); return y - heightAt(x, z) + fallAt(x, z, r * 0.8) < r * 0.8; });
+
   // The oasis: palms in groups with their feet nearly in the water, bushes behind them, dry scrub further out.
   const bank = (x: number, z: number) => { const s = stream(x, z); return Math.min(Math.abs(s.off) - s.half, RIVER.near(x, z) - 6.2); };
   for (let i = 0; i < 2400; i++) {
@@ -210,7 +234,7 @@ export function scatter(kit: ScatterKit) {
   // groves where the way meets the water, and a thin line of palms down in the gorge
   for (const [x, z, n, r] of [[34, 238, 9, 9], [-8, 243, 7, 7], [-16, 198, 7, 7], [22, 214, 5, 5], [-62, 238, 9, 10], [-34, 192, 6, 7], [70, 236, 7, 10], [90, 208, 7, 10], [-92, 204, 7, 9]] as const) for (let i = 0; i < n; i++) { const a = rnd() * 6.28, d = r * Math.sqrt(rnd()); palm(x + Math.cos(a) * d, z + Math.sin(a) * d, 4.4); }
   RIVER.every(4.5, 14, 6).forEach((p, i) => { const { turn } = RIVER.at(14 + i * 4.5); for (const s of [-1, 1]) if (rnd() < 0.34) { const off = s * lerp(7.4, 9.4, rnd()); palm(p.x + Math.cos(turn) * off, p.z - Math.sin(turn) * off, 3.9); } });
-  const green = () => new Color(1.55, 1.5, 0.75).lerp(new Color(2.1, 1.75, 0.8), rnd());
+  const green = () => new Color(1.95, 1.0, 1.25).lerp(new Color(2.7, 1.05, 1.4), rnd());
   for (let i = 0; i < 5200; i++) {
     const x = (rnd() - 0.5) * 980, z = lerp(90, 420, rnd()), out = bank(x, z);
     if (out < 1.2 || bareAt(x, z) > 0.3 || flatness(x, z) < 0.86 || !kit.clear(x, z, 2) || road(x, z) < 3.6) continue;

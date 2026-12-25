@@ -5,7 +5,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 page.on('console', (m) => m.type() === 'error' && console.log('[error]', m.text().slice(0, 600)));
-await page.goto(`http://localhost:5317/?map=${map}&dpr=1`);
+await page.goto(`http://localhost:5317/?map=${map}&dpr=1`, { timeout: 200000 });
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 240000 });
 const state = (label) => page.evaluate((label) => { const g = window.__game, v = g.driver.vehicle; const up = v.position.clone().set(0, 1, 0).applyQuaternion(v.rotation); return `${label}: ${v.spec.id} at ${v.position.toArray().map((n) => n.toFixed(1))} ${(v.forwardSpeed * 3.6).toFixed(1)} km/h tilt ${(Math.acos(Math.min(1, up.y)) * 57.3).toFixed(0)} next ${g.trail.next} trucks ${g.driver.truck.root.parent.children.filter((o) => o.name === 'truck').length} beams ${g.driver.truck.body.children.filter((o) => o.isSpotLight).length}`; }, label);
 const drive = async (ms) => { await page.keyboard.down('KeyW'); await page.waitForTimeout(ms); await page.keyboard.up('KeyW'); };

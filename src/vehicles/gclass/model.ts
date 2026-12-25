@@ -9,7 +9,7 @@ import { wheel } from './wheel';
 const pillar = (y: number): [number, number, number] => [cabinHalf(y) + 0.036, y, screenZ(y) + 0.02];
 
 const mounts: Mounts = {
-  front: { z: NOSE, y: 0.62, half: HALF },
+  front: { z: NOSE, y: 0.62, half: HALF }, spots: [0.66, 0.688, -2.12],
   rear: { z: TAIL, y: 0.57, half: HALF },
   roof: { y: ROOF + 0.011, front: -0.52, rear: 2.0, half: 0.66 },
   snorkel: [[HALF, 1.15, -1.22], [HALF + 0.09, 1.15, -1.22], [HALF + 0.09, 1.2, -0.98], pillar(1.32), pillar(1.62), pillar(2.02)],

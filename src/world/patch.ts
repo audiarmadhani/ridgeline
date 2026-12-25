@@ -31,7 +31,7 @@ export function createPatch(scene: Scene) {
   m.colorNode = groundColor(p.xz, p.y, normal, depth);
   m.normalNode = transformNormalToView(leanToSun(normal));
   const mesh = new Mesh(g, m);
-  mesh.frustumCulled = false; mesh.receiveShadow = true;
+  mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 0.4; // after what stands on it, like the terrain
   scene.add(mesh);
   return {
     mesh,

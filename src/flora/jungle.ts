@@ -15,9 +15,9 @@ const SHADE: Shade = { lit: new Color(0x79ad3f), dim: new Color(0x0f3a26) };
 const BARK = new Color(0x9b8a78), MOSS = new Color(0x5f7a3c), VINE = new Color(0x3f6a2c);
 
 const LEAVES: Leaves[] = [
-  { count: 1550, size: 0.42, sides: [5, 7], contrast: 0.09, loose: 0.24, body: { rings: 2, sides: 8, size: 0.74, tone: 0.62 } },
-  { count: 440, size: 0.68, sides: [4, 4], contrast: 0.08, loose: 0.2, body: { rings: 2, sides: 5, size: 0.84, tone: 0.72 } },
-  { count: 30, size: 0.95, sides: [4, 4], contrast: 0.06, loose: 0.12, body: { rings: 2, sides: 4, size: 1, tone: 0.9 } },
+  { count: 1550, size: 0.42, sides: [5, 7], contrast: 0.09, loose: 0.24, long: 1.25, pointed: true, body: { rings: 2, sides: 8, size: 0.74, tone: 0.62 } },
+  { count: 440, size: 0.68, sides: [4, 4], contrast: 0.08, loose: 0.2, long: 1.3, pointed: true, body: { rings: 2, sides: 5, size: 0.84, tone: 0.72 } },
+  { count: 30, size: 0.95, sides: [4, 4], contrast: 0.06, loose: 0.12, long: 1.2, pointed: true, body: { rings: 2, sides: 4, size: 1, tone: 0.9 } },
 ];
 
 /** An umbrella: a ring of flat pads on the limbs and higher ones over the middle. */

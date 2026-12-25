@@ -15,7 +15,7 @@ function loft(rings: P3[][]): Soup {
 }
 
 /** Varnished slats between two bright rails, a longboard, a cool box and a rolled towel. */
-export function buildRack(kit: Kit) {
+export function buildRack(kit: Kit, fitted: Setup) {
   const X = 0.62, g = wide(EAVE) + 0.018;
   for (const z of [-0.12, 0.42, 0.96, 1.5]) {
     kit.both(tube(bend([[g, EAVE + 0.012, z], [g + 0.004, EAVE + 0.075, z], [X, DECK - 0.03, z]], 0.04, 3), [0.017, 0.008]), chrome);
@@ -25,8 +25,8 @@ export function buildRack(kit: Kit) {
   kit.both(tube(bend([[X, DECK + 0.01, -0.24], [X, DECK + 0.06, -0.2], [X, DECK + 0.06, 1.58], [X, DECK + 0.01, 1.62]], 0.04, 3), 0.012, 8), chrome);
   for (const z of [-0.12, 0.42, 0.96, 1.5]) kit.both(rod(0.009, 0.06, 8).rotX(-Math.PI / 2).move(X, DECK, z), chrome);
 
-  // Longboard, fin up, nose forward.
-  const L = 2.3, N = 18, cx = -0.27, z0 = -0.5, put = (s: Soup) => s.rotY(0.02).move(cx, DECK + 0.03, 0);
+  // Longboard, fin up, nose forward. It lies further back behind lamps on the roof.
+  const back = ['roof', 'bar', 'all'].includes(fitted.lamps) ? 0.24 : 0, L = 2.3, N = 18, cx = -0.27, z0 = -0.5 + back, put = (s: Soup) => s.rotY(0.02).move(cx, DECK + 0.03, 0);
   const at = (t: number) => ({ z: z0 + L * t, w: 0.262 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, 0.01 + t * 0.962))), 0.55), y: 0.12 * Math.pow(Math.max(0, 0.42 - t) / 0.42, 2.4) + 0.035 * Math.pow(Math.max(0, t - 0.75) / 0.25, 2) });
   const ring = (t: number, k = 1, lift = 0): P3[] => { const { z, w, y } = at(t); return Array.from({ length: 12 }, (_, i) => { const a = ((i + 0.5) * Math.PI) / 6, c = Math.cos(a), s = Math.sin(a); return [Math.sign(c) * Math.pow(Math.abs(c), 0.7) * w * k, y + s * 0.032 * Math.min(1, 0.4 + (w / 0.262) * 0.9) + lift, z]; }); };
   const ts = Array.from({ length: N + 1 }, (_, i) => (1 - Math.cos((i / N) * Math.PI)) / 2);
@@ -35,9 +35,10 @@ export function buildRack(kit: Kit) {
   const band = (a: number, b: number, h: number, t0: number, t1: number) => loft(ts.filter((t) => t >= t0 && t <= t1).map((t): P3[] => { const { z, y } = at(t); return [[a, y + 0.012, z], [b, y + 0.012, z], [b, y + h, z], [a, y + h, z]]; }));
   kit.add(put(band(-0.045, 0.045, 0.0335, 0.06, 0.95)), { color: col.cream, gloss: 0.5 });
   kit.add(put(band(-0.008, 0.008, 0.0345, 0.06, 0.95)), { color: 0xa8683c });
-  kit.add(put(onSide(panel([[1.42, 0.028], [1.6, 0.032], [1.68, 0.17], [1.6, 0.165], [1.5, 0.11]], { depth: 0.014, bevel: 0.005, back: true }), -0.007)), { color: 0xc65a3a, gloss: 0.5 });
+  kit.add(put(onSide(panel([[1.42, 0.028], [1.6, 0.032], [1.68, 0.17], [1.6, 0.165], [1.5, 0.11]], { depth: 0.014, bevel: 0.005, back: true }), -0.007).move(0, 0, back)), { color: 0xc65a3a, gloss: 0.5 });
   // Straps hug it where it lies on the slats.
-  for (const [z, w, h] of [[-0.12, 0.185, 0.103], [0.96, 0.258, 0.067]]) {
+  for (const z of [-0.12, 0.96]) {
+    const b = at((z - z0) / L), w = b.w + 0.005, h = b.y + 0.067;
     const x = cx - 0.02 * -z;
     kit.add(tube([[x - w - 0.012, DECK - 0.01, z], [x - w - 0.006, DECK + h - 0.032, z], [x - w * 0.72, DECK + h, z], [x + w * 0.72, DECK + h, z], [x + w + 0.006, DECK + h - 0.032, z], [x + w + 0.012, DECK - 0.01, z]], [0.02, 0.004], 4, [1, 0, 0]), strap);
   }

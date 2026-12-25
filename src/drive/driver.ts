@@ -10,10 +10,10 @@ import { createDust } from './dust';
 export function createDriver(scene: Scene, first: Truck, solid: Solid, grassAt: { value: { set(x: number, y: number, z: number, w: number): unknown } }) {
   let truck = first;
   const vehicle = new Vehicle(solid, truck.spec), dust = createDust(scene), nose = new Vector3();
-  const dry = { x: 0, z: 0, heading: 0 };
+  const dry = { x: 0, z: 0, heading: 0 }, keepDry = () => { nose.set(0, 0, -1).applyQuaternion(vehicle.rotation); dry.x = vehicle.position.x; dry.z = vehicle.position.z; dry.heading = Math.atan2(-nose.x, -nose.z); };
   // what is drawn: a blend of the last two physics steps, so motion is smooth at any refresh rate
   const view = { position: new Vector3(), rotation: new Quaternion(), forwardSpeed: 0 }, from = { position: new Vector3(), rotation: new Quaternion() };
-  let owed = 0, mud = 0, sunk = 0;
+  let owed = 0, mud = 0, sunk = 0, fished = 0;
   scene.add(truck.root);
 
   function pose() {
@@ -32,26 +32,32 @@ export function createDriver(scene: Scene, first: Truck, solid: Solid, grassAt: 
 
   return {
     vehicle, view, pose,
+    /** How often it had to be fished out of deep water. */
+    get fished() { return fished; },
     get truck() { return truck; },
     /** Trades the truck for another one, on the nearest spot where it fits. */
     swap(next: Truck) {
-      scene.remove(truck.root); truck = next; scene.add(truck.root);
+      scene.remove(truck.root);
+      truck.root.traverse((o: any) => { o.geometry?.dispose(); o.material?.dispose(); if (o.isInstancedMesh) o.dispose(); }); // or it stays in graphics memory
+      truck = next; scene.add(truck.root);
       const { rotation } = vehicle, low = vehicle.lowRange, locked = vehicle.locked;
       vehicle.become(truck.spec); vehicle.rotation.copy(rotation); vehicle.recover(); vehicle.lowRange = low; vehicle.locked = locked;
       truck.setMud(mud); this.snap();
     },
     /** Fits other workshop parts without moving it. */
     refit(setup: Setup) { truck.refit(setup); vehicle.retune(truck.spec); pose(); },
+    /** Fresh out of the wash. */
+    clean() { mud = 0; truck.setMud(0); },
     /** Call after the vehicle was moved by hand, so it does not smear across the jump. */
-    snap() { from.position.copy(vehicle.position); from.rotation.copy(vehicle.rotation); pose(); },
+    snap() { if (wadeAt(vehicle.position.x, vehicle.position.z) - vehicle.position.y < 1) keepDry(); from.position.copy(vehicle.position); from.rotation.copy(vehicle.rotation); pose(); },
     update(input: Input, dt: number) {
       owed = Math.min(owed + dt, 0.1);
       while (owed >= STEP) { from.position.copy(vehicle.position); from.rotation.copy(vehicle.rotation); vehicle.step(input); owed -= STEP; }
       // too deep to drive: after a moment, back to the last dry spot
       const depth = wadeAt(vehicle.position.x, vehicle.position.z) - vehicle.position.y;
       sunk = depth > 1.25 + (vehicle.spec.wade ?? 0) ? sunk + dt : 0;
-      if (depth < 0.1 && vehicle.wheels.every((w) => w.grounded)) { nose.set(0, 0, -1).applyQuaternion(vehicle.rotation); dry.x = vehicle.position.x; dry.z = vehicle.position.z; dry.heading = Math.atan2(-nose.x, -nose.z); }
-      if (sunk > 1.6) { vehicle.place(dry.x, dry.z, dry.heading); from.position.copy(vehicle.position); from.rotation.copy(vehicle.rotation); sunk = 0; }
+      if (depth < 0.1 && vehicle.wheels.every((w) => w.grounded)) keepDry();
+      if (sunk > 1.6) { vehicle.place(dry.x, dry.z, dry.heading); from.position.copy(vehicle.position); from.rotation.copy(vehicle.rotation); sunk = 0; fished++; }
 
       const dirty = vehicle.wheels.reduce((n, w) => n + (!w.grounded ? 0 : w.surface.cover === 'mud' ? 5 : w.surface.cover === 'dirt' ? 1 : 0), 0) / 4;
       const washing = vehicle.wheels.some((w) => w.surface.cover === 'water') ? 0.12 : 0;
